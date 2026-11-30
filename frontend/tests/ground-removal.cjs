@@ -5,7 +5,7 @@ const plan={"agency": "", "purpose": "합성 강사료 지급", "shortPurpose": 
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});try{const p=await b.newPage({viewport:{width:1440,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
 await p.route('**/api/status',r=>r.fulfill({json:{app:'dongui',apiVersion:8,aiConfigured:true,lawConfigured:true,csrfToken:'synthetic'}}));
 await p.route('**/api/work/plan',r=>r.fulfill({json:{...plan,checkedAt:Date.now()}}));
-await p.goto(base);await p.locator('[data-work-home] textarea').fill('합성 기관에서 강사료를 지급합니다.');await p.locator('[data-work-home] [type=submit]').click();
+await p.goto(base);await p.locator('[data-quick-create]').first().click();await p.locator('[data-quick-method=\"ai\"]').click();await p.locator('[data-work-home] textarea').fill('합성 기관에서 강사료를 지급합니다.');await p.locator('[data-work-home] [type=submit]').click();
 await p.locator('[data-work-continue]').click();await p.locator('[data-work-finish]').click();await p.locator('[data-go="3"]').first().click();
 const cites=async()=>(await p.locator('.applied-basis summary').allInnerTexts()).join('\n');
 await p.locator('.applied-basis').first().waitFor();const before=await cites();for(const c of ['합성지급법 제127조','합성지급법 제145조'])assert.ok(before.includes(c),c+' applied');const rnnRow=async()=>p.locator('.category-items .row').filter({hasText:'주민등록번호'}).first().innerText();assert.match(await rnnRow(),/적용 완료/);

@@ -5,7 +5,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3042';
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/api/status',r=>r.fulfill({json:{app:'dongui',apiVersion:8,aiConfigured:true,lawConfigured:true,csrfToken:'synthetic'}}));
  await page.route('**/api/privacy/classify',r=>r.fulfill({json:{items:r.request().postDataJSON().items.map(i=>({...i,verdict:'uncertain',reason:'합성 분류'}))}}));
- await page.goto(base);await page.locator('[data-quick-create]').click();await page.locator('[name=template]').selectOption('1');await page.locator('.quick-create-form [type=submit]').click();await require('./educational-fixture.cjs')(page);await page.evaluate(v=>{state.agency=v;},'합성 시험 기관');
+ await page.goto(base);await page.locator('[data-quick-create]').click();await page.locator('[data-quick-method=\"template\"]').click();await page.locator('[name=template]').selectOption('1');await page.locator('.quick-create-form [type=submit]').click();await require('./educational-fixture.cjs')(page);await page.evaluate(v=>{state.agency=v;},'합성 시험 기관');
  const add=async name=>{await page.locator('[data-add=collect]').click();await page.locator('[data-item-preset]').last().selectOption(name);};
  const row=name=>page.locator('.item-row').filter({has:page.locator('[data-item-menu]').filter({hasText:new RegExp('^'+name+' ')})});
  await add('주민등록번호');assert.equal(await row('주민등록번호').locator('[data-required]').isChecked(),true);assert.equal(await row('주민등록번호').locator('[data-required]').isDisabled(),true);

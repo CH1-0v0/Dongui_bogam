@@ -6,7 +6,7 @@ const plan={agency:'',purpose:'합성 강사료 지급',shortPurpose:'강사료'
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});try{const p=await b.newPage({viewport:{width:1280,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/api/status',r=>r.fulfill({json:{app:'dongui',apiVersion:8,aiConfigured:true,lawConfigured:true,csrfToken:'synthetic'}}));
 let body;await p.route('**/api/work/plan',r=>{body=r.request().postDataJSON();r.fulfill({json:{...plan,checkedAt:Date.now()}});});
-await p.goto(base);await p.locator('[data-work-home] textarea').fill('합성 기관에서 강사료를 지급합니다.');await p.locator('[data-work-home] [type=submit]').click();await p.locator('[data-work-continue]').waitFor();
+await p.goto(base);await p.locator('[data-quick-create]').first().click();await p.locator('[data-quick-method=\"ai\"]').click();await p.locator('[data-work-home] textarea').fill('합성 기관에서 강사료를 지급합니다.');await p.locator('[data-work-home] [type=submit]').click();await p.locator('[data-work-continue]').waitFor();
 assert.equal(await p.locator('[data-work-detail]').count(),1,'only the free-text question has a box before any choice');
 await p.locator('[data-work-choice="X"][data-work-choice-kind="period"]').click();const period=p.locator('[data-work-detail="period"]');assert.ok(await period.evaluate(n=>n===document.activeElement),'changing the period focuses its own box');
 await p.locator('[data-work-reply] [type=submit]').click();assert.match(await p.getByRole('alert').innerText(),/해당 질문 아래 칸/);

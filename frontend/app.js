@@ -194,7 +194,6 @@ function home(){
      </div>
     </div>
    </section>
-   ${assistantHome()}
   </div>
   <section class="home-process" aria-labelledby="process-title">
    <h2 id="process-title">동의서 작성 절차</h2>
@@ -364,6 +363,7 @@ async function findLaws(){
   lawSearch.rejected=result.rejected||[];
   lawSearch.outcome=result.outcome||null;
   lawSearch.note=searchSummary(result,lawSearch.candidates.length);
+  lawSearch.reviewed=true;
  }catch(error){if(version===lawSearch.version)lawSearch.error=apiErrorMessage(error);}
  finally{if(version===lawSearch.version){lawSearch.busy=false;if(step===3)render();}}
 }
@@ -518,7 +518,7 @@ async function reviewGround(){
  try{
   const result=await lawRequest('/api/law/review',{...citationRequest(draft),items:selectedReviewItems(draft)});
   if(state.groundDraft!==draft||reviewSnapshot(draft)!==snapshot){message='검토 중 항목이나 근거가 바뀌었습니다. 변경한 내용으로 다시 검토하세요.';return;}
-  Object.assign(draft,result.candidate);keepSignedProof(draft,result.candidate);draft.aiReview=result.review;draft.reviewContext=reviewSnapshot(draft);
+  Object.assign(draft,result.candidate);keepSignedProof(draft,result.candidate);draft.aiReview=result.review;draft.reviewContext=reviewSnapshot(draft);lawSearch.reviewed=true;
   message='AI 의견을 참고하여 담당자가 최종 판단하세요. 검토 의견과 관계없이 요건 확인 후 적용할 수 있습니다.';
  }catch(error){if(state.groundDraft===draft){draft.reviewError=apiErrorMessage(error);message='';}}
  finally{aiReviewBusy=false;lawActionBusy=false;if(step===3)render();}
@@ -580,7 +580,7 @@ function saveGround(){
  const saved={...draft,bundleId,conditionsConfirmed:draft.candidateKey?draft.conditionsConfirmed:true,ids,id:draft.editId||id(),cite:cite(draft),specific:requiresResidentConfirmation(draft)&&draft.specific};
  if(draft.candidateKey){lawSearch.showAlternatives??={};lawSearch.showAlternatives[draft.type]=false;const n=lawSearch.candidates.findIndex((c,index)=>candidateKey(c,index)===draft.candidateKey);lawSearch.candidateOpen??={};if(n>=0)lawSearch.candidateOpen[n]=false;if(lawSearch.drafts)delete lawSearch.drafts[draft.candidateKey];}
  const additions=(draft.additionalGrounds||[]).map(proof=>({...saved,...proof,id:id(),bundleId,bundleSupplement:true,ids:ids.filter(key=>lawClassification(getItem(key))===LawBasis.rules[proof.basisCode].supplement),conditionsConfirmed:true,specific:proof.basisCode==='residentLaw'&&draft.specific})).filter(b=>b.ids.length);
- state.grounds=[...state.grounds.filter(b=>draft.bundleId?b.bundleId!==draft.bundleId:b.id!==saved.id),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();message='선택한 항목에 근거를 적용했습니다.';render();
+ state.grounds=[...state.grounds.filter(b=>draft.bundleId?b.bundleId!==draft.bundleId:b.id!==saved.id),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();lawSearch.reviewed=true;message='선택한 항목에 근거를 적용했습니다.';render();
 }
 async function applyGround(){
  const draft=state.groundDraft,rule=LawBasis.rules[draft?.basisCode];if(!draft||!rule||lawActionBusy)return;
@@ -602,7 +602,7 @@ async function verifyGround(){
  try{
   const actual=await lawRequest('/api/law/verify',citationRequest(draft));
   if(state.groundDraft!==draft||JSON.stringify(draft)!==snapshot)return;
-  Object.assign(draft,actual);keepSignedProof(draft,actual);message='선택한 조문을 다시 가져왔습니다. 적용 항목과 요건을 검토하세요.';
+  Object.assign(draft,actual);keepSignedProof(draft,actual);lawSearch.reviewed=true;message='선택한 조문을 다시 가져왔습니다. 적용 항목과 요건을 검토하세요.';
  }catch(error){if(state.groundDraft===draft)message=apiErrorMessage(error);}
  finally{lawActionBusy=false;if(step===3)render();}
 }
@@ -908,7 +908,7 @@ function render(){
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
  document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
- if(step===-1){app.innerHTML=assistantHTML();return;}
+ if(step===-1){app.innerHTML=assistantHTML();observeWorkChat();return;}
  if(!step){app.innerHTML=home();return;}
  if(step===5){app.innerHTML=finalPage();scheduleA4Preview();return;}
  const body=(step===1&&state.quickNote?`<div class="info"><p>${safe(state.quickNote)}</p></div>`:'')+[basics,classify,grounds,output][step-1]();
@@ -989,7 +989,7 @@ function invalidateItems(items){
  const hasBaseline=lawSearch.inputSnapshot!==undefined;
  if(hasBaseline&&lawSearch.inputSnapshot===inputSnapshot)return;
  const keys=new Set(items.map(i=>i.id));
- lawSearch={busy:false,candidates:[],error:'',note:hasBaseline?'입력 내용이 바뀌었습니다. 법령을 다시 검색하세요.':'',mode:lawSearch.mode,rejected:[],version:lawSearch.version+1,...(hasBaseline?{inputSnapshot}:{})};
+ lawSearch={busy:false,candidates:[],error:'',note:lawSearch.reviewed?'입력 내용이 바뀌었습니다. 법령을 다시 검색하세요.':'',mode:lawSearch.mode,rejected:[],version:lawSearch.version+1,reviewed:lawSearch.reviewed,...(hasBaseline?{inputSnapshot}:{})};
  state.grounds=state.grounds.map(b=>({...b,ids:b.ids.filter(key=>!keys.has(key))})).filter(b=>b.ids.length);
  if(state.groundDraft)state.groundDraft=null;
  state.edits={};reached=Math.min(reached,step);
@@ -1002,6 +1002,19 @@ function add(key,name='',required=false,draft=state){
 
 const quickDialog = document.querySelector('#quick-create');
 const quickForm = quickDialog.querySelector('.quick-create-form');
+const quickAiForm = quickDialog.querySelector('[data-work-home]');
+function showQuickMethod(method,focus=true){
+ if(method!=='template'){quickRequest++;resetQuickLookup();}
+ quickDialog.querySelector('.quick-methods').hidden=method!=='choose';
+ quickForm.hidden=method!=='template';
+ quickAiForm.hidden=method!=='ai';
+ quickDialog.querySelector('h2').textContent={choose:'빠른 생성',template:'자주 쓰는 동의서',ai:'AI와 대화하며 작성'}[method];
+ if(focus)(method==='choose'?quickDialog.querySelector('[data-quick-method="template"]'):method==='ai'?quickAiForm.elements.business:quickForm.elements.template).focus();
+}
+function openQuickCreate(method='choose'){
+ quickForm.reset();quickAiForm.reset();quickPreview.hidden=true;
+ quickDialog.showModal();showQuickMethod(method);
+}
 const quickPreview = quickDialog.querySelector('#quick-preview');
 const quickApply = quickForm.querySelector('[type="submit"]');
 let quickRequest=0;
@@ -1274,8 +1287,7 @@ function startBlankConsent(toChat=false){
  freshLawPicker();editorOpen=false;documentEditing=false;a4PreviewCache=null;finalDocument=null;basicsChecked=false;message='';tab='collect';reached=0;
 
  if(!toChat){go(1);return;}
- // From the final screen, a new consent starts from the chatbot description box on the home screen.
- Promise.resolve(go(0)).then(()=>{const box=document.querySelector('[data-work-home] textarea');if(box){box.value='';box.scrollIntoView({block:'center'});box.focus({preventScroll:true});}});
+ Promise.resolve(go(0)).then(()=>openQuickCreate('ai'));
 }
 function positionItemMenu(menu,trigger){const r=trigger.getBoundingClientRect(),height=window.visualViewport?.height||innerHeight,below=height-r.bottom-8,above=r.top-8,up=below<180&&above>below;menu.style.top=up?'auto':'calc(100% + 4px)';menu.style.bottom=up?'calc(100% + 4px)':'auto';menu.style.maxHeight=Math.min(180,Math.max(40,up?above:below))+'px';}
 function closeItemMenus(){document.querySelectorAll('.item-options').forEach(menu=>menu.hidden=true);document.querySelectorAll('[data-item-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}
@@ -1338,9 +1350,8 @@ document.addEventListener('click',e=>{
   refreshItemRiskBadges();
   if(basicsChecked)showBasicsIssues();
  }
- if('quickCreate' in d){
-  quickRequest++;quickForm.reset();resetQuickLookup();quickPreview.hidden=true;quickDialog.showModal();
- }
+ if('quickCreate' in d)openQuickCreate();
+ if(d.quickMethod)showQuickMethod(d.quickMethod);
  if('go' in d)go(Number(d.go));
  if(d.add){
   const i=add(d.add);render();app.querySelector(`[data-item-menu="${i.id}"]`).focus();
@@ -1412,6 +1423,7 @@ function watchLocalPreview(){
   const previousTitle=sessionStorage.getItem(selectionKey);
   sessionStorage.removeItem(selectionKey);
   if(previousTitle!==null){
+   showQuickMethod('template',false);
    picker.value=Array.from(picker.options).find(option=>option.textContent===previousTitle)?.value||'';
    updateQuickPreview();
    quickDialog.showModal();
@@ -1426,7 +1438,7 @@ function watchLocalPreview(){
   return script&&style?`${script}|${style}`:null;
  };
  const loadedVersion=version(document);
- const canReload=()=>!document.hidden&&step===0&&!hasDraftChanges()&&(quickDialog.open||!document.querySelector('dialog[open]'));
+ const canReload=()=>!document.hidden&&step===0&&!hasDraftChanges()&&((quickDialog.open&&!quickForm.hidden)||!document.querySelector('dialog[open]'));
  let checking=false;
  setInterval(async ()=>{
   if(checking||!canReload())return;
