@@ -35,7 +35,9 @@ function workUniqueQuestions(questions){
 function workPlanMessage(plan){
  const compactGround=({cite:label,law,article,paragraph,clause,basisCode})=>({cite:label,law,article,paragraph,clause,basisCode});
  return {period:plan.period||plan.retainedPeriod,periodReason:plan.periodOrigin==='draft'?plan.suggestionReason:'',
-  items:workPlanItems(plan).map(i=>({...i})),grounds:(plan.grounds||[]).map(compactGround),proposedGrounds:(plan.proposedGrounds||[]).map(compactGround)};
+  items:workPlanItems(plan).map(i=>({...i})),grounds:(plan.grounds||[]).map(compactGround),proposedGrounds:(plan.proposedGrounds||[]).map(compactGround),
+  // Keep the official text so each chat ground can be expanded to its source.
+  verifiedSources:(plan.verifiedSources||[]).map(({law,article,cite:label,excerpt,articleExcerpt})=>({law,article,cite:label,excerpt:String(excerpt||'').slice(0,6000),articleExcerpt:String(articleExcerpt||'').slice(0,6000)}))};
 }
 function workMessage(message,interactive=false){
  const itemNames=message.items?.map(i=>safe(i.name)+(i.pending&&rnn(i.name)?' (적용 요건 확인 필요)':'')).join(', ');
@@ -55,14 +57,12 @@ function workGroundsSummary(plan,stale=false,inChat=false){
  const supplementary={residentLaw:'주민등록번호 처리',sensitiveLaw:'민감정보 처리',uniqueLaw:'고유식별정보 처리'};
  const entered=[...(plan.grounds||[]).map(g=>({...g,pending:false})),...(plan.proposedGrounds||[]).map(g=>({...g,pending:true}))];
  const rows=new Map();for(const g of entered){const key=g.cite||cite(g);const row=rows.get(key)||{cite:key,role:supplementary[g.basisCode]||'수집·이용',pending:true};row.pending=row.pending&&g.pending;rows.set(key,row);}
- const byRole=new Map();for(const g of [...rows.values()].sort((a,b)=>(a.role!=='수집·이용')-(b.role!=='수집·이용'))){const key=g.role+'|'+(g.pending||stale);if(!byRole.has(key))byRole.set(key,{...g,cites:[]});byRole.get(key).cites.push(g.cite);}
- const list=[...byRole.values()].map(g=>({...g,cite:LawBasis.compactCites(g.cites)}));
  const items=[...new Map([...(plan.items||[]),...(plan.retainedItems||[])].map(i=>[i.name,i])).values()];
  const covered=new Set(entered.flatMap(g=>g.itemNames||[]));const missing=items.filter(i=>!covered.has(i.name));
- const entries=inChat?list.map(g=>`<li><strong>${safe(g.cite)}</strong> <span class="muted">· ${safe(g.role)}${g.pending||stale?' · 확인 필요':''}</span></li>`).join(''):workLawEntries(plan,rows);
- return `<div class="${inChat?'work-result-laws':'work-law-plan'}"><h4>법적 근거${inChat?':':''}</h4>${entries?(inChat?`<ul>${entries}</ul>`:`<div class="work-law-originals">${entries}</div>`):'<p class="notice">현재 조회 결과에서 적용할 근거를 찾지 못했습니다.</p>'}${!inChat&&missing.length?`<details class="work-missing-grounds"><summary>근거 확인이 필요한 항목 ${missing.length}개</summary><p>${missing.map(i=>safe(i.name)).join(', ')}</p></details>`:''}</div>`;
+ const entries=workLawEntries(plan,rows,inChat);
+ return `<div class="${inChat?'work-result-laws':'work-law-plan'}"><h4>법적 근거</h4>${entries?(inChat?`<ul>${entries}</ul>`:`<div class="work-law-originals">${entries}</div>`):'<p class="notice">현재 조회 결과에서 적용할 근거를 찾지 못했습니다.</p>'}${!inChat&&missing.length?`<details class="work-missing-grounds"><summary>근거 확인이 필요한 항목 ${missing.length}개</summary><p>${missing.map(i=>safe(i.name)).join(', ')}</p></details>`:''}</div>`;
 }
-function workLawEntries(plan,rows){
+function workLawEntries(plan,rows,inChat=false){
  const originals=new Map();
  for(const g of [...(plan.grounds||[]),...(plan.proposedGrounds||[]),...(plan.verifiedSources||[])]){
   const label=g.cite||cite(g);
@@ -77,10 +77,11 @@ function workLawEntries(plan,rows){
  return [...rows].map(([label,row])=>{
   const g=originals.get(label);
   const name=`<strong>${safe(label)}</strong> <span class="muted">· ${safe(row.role)}</span>`;
-  if(!g)return `<p>${name}</p>`;
+  if(!g)return inChat?`<li><p>${name}</p></li>`:`<p>${name}</p>`;
   const article=String(g.article||'').replace(/^([0-9]+)(?:의([0-9]+))?$/,(_,number,sub)=>`제${number}조${sub?'의'+sub:''}`);
   const url=g.law?'https://www.law.go.kr/법령/'+encodeURIComponent(g.law)+(article?'/'+encodeURIComponent(article):''):'';
-  return `<details><summary>${name}</summary>${g.body?`<blockquote class="law-excerpt">${safe(g.body)}</blockquote>`: ''}${url?`<a href="${safe(url)}" target="_blank" rel="noopener">국가법령정보센터에서 보기 ↗</a>`:''}</details>`;
+  const entry=`<details><summary>${name}</summary>${g.body?`<blockquote class="law-excerpt">${safe(g.body)}</blockquote>`: ''}${url?`<a href="${safe(url)}" target="_blank" rel="noopener">국가법령정보센터에서 보기 ↗</a>`:''}</details>`;
+  return inChat?`<li>${entry}</li>`:entry;
  }).join('');
 }
 function workSummaryFields(purpose,items,period,optional={}){const names=(items||[]).map(i=>safe(i.name)+(i.retained?' (이전 항목 · 재확인 필요)':i.pending?' (확인 필요)':''));return `<dl class="work-fields"><dt>목적</dt><dd>${safe(purpose)||'확인 필요'}</dd><dt>개인정보 항목</dt><dd>${names.join(', ')||'확인 필요'}</dd><dt>보유기간</dt><dd>${safe(period)||'확인 필요'}</dd>${optional.purpose?`<dt>선택 항목 이용 목적</dt><dd>${safe(optional.purpose)}</dd>`:''}${optional.period?`<dt>선택 항목 보유기간</dt><dd>${safe(optional.period)}</dd>`:''}</dl>`;}
