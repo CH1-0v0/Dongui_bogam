@@ -699,7 +699,13 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .work-message p.work-result,.work-result strong,.work-result-laws h4 {font-size:17px;font-weight:750;color:var(--ink)}
 .work-result-laws li,.work-result-laws li strong {font-size:17px}
 .work-result-laws h4 {margin:10px 0 2px}
-.work-result-laws ul {margin:0;padding-inline-start:20px}
+.work-result-laws ul {margin:2px 0 0;padding:0;padding-inline-start:1.45em;list-style:none}
+.work-result-laws li {margin:4px 0}
+.work-result-laws li > p {margin:0}
+.work-result-laws summary {cursor:pointer;padding:3px 0}
+.work-result-laws summary .muted {font-size:14px;font-weight:400}
+.work-result-laws .law-excerpt {max-width:100%;margin:6px 0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.work-result-laws details a {font-size:14px}
 .work-message .work-item-details summary {color:var(--muted);font-size:14px}
 .work-law-originals > :is(details,p) {margin:0;padding:8px 0}
 .work-law-originals .law-excerpt {max-width:100%;margin:8px 0}
