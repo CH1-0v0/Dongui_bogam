@@ -1,0 +1,278 @@
+<title>동의서 작성실 프로세스맵</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 동료에게 보여줄 기술 문서
+   IDEA 공정 설계도의 스윔레인 — 단계는 가로, 주체(사람·브라우저·서버·AI·법령 API)는 세로 레인
+   PICTURE 8단계 × 5레인 타임라인 맵, 레인 필터로 AI·사람 개입 지점을 강조
+   COLOUR 흰 바탕, 먹색, 사람=주황, AI=청록, 법령 API=파랑
+   TYPE IBM Plex Sans KR + IBM Plex Mono
+   LAYOUT 상단 제목·핵심 수치, 아래 전폭 가로 맵(가로 스크롤), 그 아래 엔드포인트 표·보안·패키지 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1214);--ink:light-dark(#14161a,#e8ecee);--mute:light-dark(#5b636b,#9aa5ad);--rule:light-dark(#dfe3e6,#2a3236);--soft:light-dark(#f5f6f7,#161c1f);--hu:light-dark(#c2410c,#fb923c);--hu-bg:light-dark(#fff1e8,#2a1a10);--ai:light-dark(#0b5d63,#5fd0d6);--ai-bg:light-dark(#e3f3f3,#0f2729);--law:light-dark(#1d4ed8,#8fb0ff);--law-bg:light-dark(#e9efff,#131c33);--sv:light-dark(#3f4850,#c3ccd2);--sv-bg:light-dark(#f1f3f4,#1a2024)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
+code,.m{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1680px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+h2{font-size:22px;letter-spacing:-.01em;margin:0 0 12px}
+.lead{font-size:16.5px;max-width:68ch;margin:0;color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+.kpi{padding:10px 12px 4px 0;border-right:1px solid var(--rule)}
+.kpi:last-child{border-right:0}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:26px 0 12px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{font:inherit;font-size:14px;padding:7px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer;min-height:36px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filters button:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+.map{display:grid;grid-template-columns:96px repeat(8,minmax(178px,1fr));min-width:1530px}
+.map>div{padding:8px;border-bottom:1px solid var(--rule);border-right:1px solid var(--rule)}
+.map>div:nth-child(9n){border-right:0}
+.lane{position:sticky;left:0;z-index:2;background:var(--bg);font-weight:700;font-size:14px;display:flex;flex-direction:column;justify-content:flex-start;gap:2px}
+.lane small{font-weight:400;font-size:12px;color:var(--mute);line-height:1.35}
+.lane.hu{color:var(--hu)}.lane.ai{color:var(--ai)}.lane.law{color:var(--law)}
+.stage{background:var(--soft);position:relative}
+.stage b{display:block;font-size:15px;line-height:1.3}
+.stage span{font-size:12.5px;color:var(--mute)}
+.stage .n{display:inline-block;font:500 12px "IBM Plex Mono",monospace;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px;margin-bottom:5px}
+.stage.alt .n{background:var(--ai)}
+.corner{background:var(--soft)}
+.c{font-size:13px;line-height:1.45;border-radius:7px;padding:8px 9px;margin-bottom:6px;border:1px solid transparent}
+.c:last-child{margin-bottom:0}
+.c strong{display:block;font-size:13px;margin-bottom:2px}
+.c code{font-size:11.5px;background:color-mix(in srgb,currentColor 9%,transparent);padding:0 4px;border-radius:3px;overflow-wrap:anywhere}
+.c.hu{background:var(--hu-bg);border-color:color-mix(in srgb,var(--hu) 30%,transparent)}
+.c.hu strong{color:var(--hu)}
+.c.ai{background:var(--ai-bg);border-color:color-mix(in srgb,var(--ai) 30%,transparent)}
+.c.ai strong{color:var(--ai)}
+.c.law{background:var(--law-bg);border-color:color-mix(in srgb,var(--law) 30%,transparent)}
+.c.law strong{color:var(--law)}
+.c.sv{background:var(--sv-bg)}
+.c.sv strong{color:var(--sv)}
+.none{color:var(--mute);font-size:12.5px;padding:8px 2px}
+.map.focus .row:not(.on)>.c,.map.focus .row:not(.on)>.none{opacity:.22}
+.map.focus .lane:not(.on){opacity:.35}
+.c,.none,.lane{transition:opacity .2s}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:36px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:2px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--rule);padding:8px 8px;vertical-align:top}
+td code{overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.tag.ai{background:var(--ai-bg);color:var(--ai)}
+.tag.law{background:var(--law-bg);color:var(--law)}
+.tag.no{background:var(--soft);color:var(--mute)}
+.list{margin:0;padding:0;list-style:none}
+.list li{padding:9px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.list li b{display:block;font-size:14px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:4px}
+.flow div{border-top:3px solid var(--rule);padding-top:8px;font-size:14px}
+.flow div.ai{border-color:var(--ai)}.flow div.law{border-color:var(--law)}.flow div.hu{border-color:var(--hu)}
+.flow b{display:block;margin-bottom:3px}
+.sec{border-top:1px solid var(--rule)}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.top,.grid2{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}.map{grid-template-columns:72px repeat(8,170px)}.lane small{display:none}}
+@media(prefers-reduced-motion:reduce){.c,.none,.lane{transition:none}}
+</style>
+
+<div class="band"><div class="wrap">
+ <div class="top">
+  <div>
+   <h1>개인정보 동의서 작성실<br>기술 프로세스맵</h1>
+   <p class="lead">항목명 입력에서 시작해 <b>AI가 근거 후보를 찾고</b>, 서버가 <b>국가법령정보센터 원문으로 검증</b>한 뒤, <b>담당자가 확인·적용</b>한 내용만 PDF·HWPX 문서로 나갑니다. AI는 제안만 하고, 법적 근거 적용과 최종 문서는 사람이 결정합니다.</p>
+  </div>
+  <div class="kpis">
+   <div class="kpi"><b>8</b><span>구간</span></div>
+   <div class="kpi"><b>11</b><span>API 경로</span></div>
+   <div class="kpi"><b>4</b><span>AI 호출 경로</span></div>
+   <div class="kpi"><b>3</b><span>외부 서비스</span></div>
+   <div class="kpi"><b>0</b><span>데이터베이스</span></div>
+  </div>
+ </div>
+
+ <div class="bar">
+  <div class="filters" role="group" aria-label="레인 강조">
+   <button type="button" data-f="" aria-pressed="true">전체 보기</button>
+   <button type="button" data-f="hu" aria-pressed="false">사람 개입</button>
+   <button type="button" data-f="ai" aria-pressed="false">AI 개입</button>
+   <button type="button" data-f="law" aria-pressed="false">법령 API</button>
+   <button type="button" data-f="sv" aria-pressed="false">서버 처리</button>
+  </div>
+  <div class="legend">
+   <span><i style="background:var(--hu)"></i>사람(담당자·운영자)</span>
+   <span><i style="background:var(--sv)"></i>브라우저·서버 코드</span>
+   <span><i style="background:var(--ai)"></i>AI (OpenRouter)</span>
+   <span><i style="background:var(--law)"></i>공식 법령 API</span>
+  </div>
+ </div>
+
+ <div class="scroll" tabindex="0" aria-label="단계별 스윔레인 프로세스맵, 가로로 스크롤">
+ <div class="map" id="map">
+  <!-- 헤더 -->
+  <div class="corner"></div>
+  <div class="stage"><span class="n">준비</span><b>배포·접속 준비</b><span>운영자 1회 + 페이지 로드</span></div>
+  <div class="stage"><span class="n">홈</span><b>시작 경로 선택</b><span>홈 화면</span></div>
+  <div class="stage alt"><span class="n">AI 대화</span><b>AI 업무 대화</b><span>선택 경로 · 1~3단계 자동 채움</span></div>
+  <div class="stage"><span class="n">1단계</span><b>항목 입력</b><span>항목명·필수/선택</span></div>
+  <div class="stage"><span class="n">2단계</span><b>분류 확정</b><span>일반·민감·고유식별·처리유형</span></div>
+  <div class="stage"><span class="n">3단계</span><b>법적 근거</b><span>AI 검색 또는 직접 추가</span></div>
+  <div class="stage"><span class="n">4단계</span><b>문서 작성</b><span>동의서 / 고지사항 구성</span></div>
+  <div class="stage"><span class="n">최종</span><b>최종 점검·출력</b><span>A4 미리보기 · PDF · HWPX</span></div>
+
+  <!-- 사람 -->
+  <div class="lane hu" data-l="hu">사람<small>결정·확인·입력</small></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>운영자 설정</strong><code>wrangler secret put</code>으로 <code>OPENROUTER_API_KEY</code>, <code>LAW_API_OC</code> 등록 → <code>npm run deploy</code></div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>경로 선택</strong>① 업무 설명 입력(AI 대화) ② 빠른 생성 양식 선택·수정 ③ 동의서 직접 생성</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>질문에 답변</strong>O/X·자유 답변, 목적 외 이용·제3자 제공 여부와 제공받는 기관 답변</div><div class="c hu"><strong>초안 수정</strong>‘AI 초안 · 확인 필요’ 항목·보유기간을 직접 고침</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>항목명 입력</strong>실제 값이 아닌 ‘건강정보’ 같은 <b>항목명</b>만. 필수/선택 지정, 드래그 정렬</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>분류 최종 결정</strong>AI가 ‘민감정보 가능성 높음’이라 해도 일반으로 변경 가능. 처리 유형(수집·이용 / 제3자 제공 / 목적 외) 선택</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>근거 선택·적용</strong>법령 비교 → 적용 항목 체크(<b>자동 체크 없음</b>) → 요건 확인 → ‘적용’ 클릭</div><div class="c hu"><strong>직접 추가</strong>개인정보 보호법 근거 선택 → 법령명 검색 → 조·항·호 선택. 부정적 AI 의견이어도 담당자 판단으로 적용 가능</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>문구 확인</strong>기관명·제목·안내문 수정, 비어 있는 항목·목적·기간·제공받는 기관만 보충</div></div>
+  <div class="row" data-l="hu"><div class="c hu"><strong>최종 승인</strong>최종 점검(과다 수집 가능성 등) 확인 후 PDF·HWPX 저장 또는 인쇄</div></div>
+
+  <!-- 브라우저 -->
+  <div class="lane" data-l="sv">브라우저<small>frontend/ · 순수 JS</small></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>페이지 로드</strong><code>index.html</code>·<code>app.js</code> → <code>GET /api/status</code>로 키 설정 여부·CSRF 토큰 수신</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>양식·상태</strong><code>quick-templates.js</code>(빌드 시 <code>quick-templates.json</code>에서 생성). 대화는 <code>sessionStorage</code>에 마지막 사용 후 24시간</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>assistant.js</strong>최근 10개 메시지(각 1,500자)와 서명 토큰 <code>evidenceToken</code>을 함께 전송. 응답으로 1~3단계를 채우고 4단계로 이동</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>로컬 사전 분류</strong><code>law-basis.js</code>가 알려진 항목을 일반/민감/고유식별/주민번호로 즉시 구분</div><div class="c sv"><strong>묶음 요청</strong>모르는 직접 입력 항목만 입력 멈춘 뒤 1.2초, 최대 20개 묶어 전송. 같은 이름·목적은 결과 재사용</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>규칙 적용</strong><code>basis-rules.json</code>(동의/고지 효과, 개별 법령 필요 여부). 과다 수집 경고. 늦은 AI 응답이 사람의 변경을 덮지 않음</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>원문 표시</strong>조·항·호 선택은 이미 받은 원문에서 즉시 표시(재호출 없음). 직접 검색 결과는 5건씩 스크롤 로딩</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>문서 조립</strong>근거의 <code>effect</code>로 동의서(consent)·고지사항(notice) 분리, 같은 구분 표 통합, 거부 안내 기본 문구</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>PDF</strong><code>pdf-export.js</code> 지연 로드 → <code>pdf-lib</code> + <code>fontkit</code> + ConsentSans TTF 내장</div><div class="c sv"><strong>HWPX</strong><code>hwpx-template.json</code> + 자체 ZIP(<code>zipStored</code>, <code>application/hwp+zip</code>) → <code>Blob</code> 저장</div></div>
+
+  <!-- 서버 -->
+  <div class="lane" data-l="sv">서버<small>Cloudflare Worker (운영) · server.py (로컬)</small></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>빌드·게이트</strong><code>build-cloudflare.cjs</code>가 공개 파일만 <code>dist/</code>에 복사. Worker가 HttpOnly·SameSite=Strict CSRF 쿠키 발급</div></div>
+  <div class="none">서버 호출 없음</div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>POST /api/work/plan</strong>검색 방식 판단(<code>consent</code> 검색 생략 / <code>profile</code> 알려진 법령 / <code>full</code> 웹 검색) → 탐색 → 원문 검증 → 초안 → 인용문 대조 → 근거 검토</div><div class="c sv"><strong>서명</strong>확인된 조문·항목·기간을 HMAC으로 서명(24시간). DB 대신 다음 대화에서 검증·재사용</div></div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>POST /api/privacy/classify</strong>항목 2~100자, 최대 20개 검증 후 공식 기준 조문과 함께 AI에 전달</div></div>
+  <div class="none">서버 호출 없음 (브라우저에서 처리)</div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>AI 경로</strong><code>/api/law/search</code> → <code>/api/law/apply</code></div><div class="c sv"><strong>직접 경로</strong><code>/catalog</code>·<code>/count</code>·<code>/articles</code>·<code>/basis</code>·<code>/verify</code> → (선택) <code>/review</code> → <code>/apply</code>. 적용 직전 캐시 우회 재조회, 개인정보 보호법 포괄 조항만으로는 거부</div></div>
+  <div class="none">서버 호출 없음</div>
+  <div class="row" data-l="sv"><div class="c sv"><strong>정적 제공만</strong><code>/export-assets/*</code> 글꼴·라이브러리 파일 허용 목록 제공</div></div>
+
+  <!-- AI -->
+  <div class="lane ai" data-l="ai">AI<small>OpenRouter · 기본 모델 openai/gpt-6-luna</small></div>
+  <div class="none">—</div>
+  <div class="none">—</div>
+  <div class="row" data-l="ai"><div class="c ai"><strong>① 웹 검색</strong>Responses API <code>/api/v1/responses</code> + <code>openrouter:web_search</code>(exa, 공식 9개 도메인, 최대 3회·15건). <code>url_citation</code> 없으면 중단</div><div class="c ai"><strong>② 조문 선택</strong>실제 원문 후보 ID 중에서만 선택</div><div class="c ai"><strong>③ 초안 ④ 기간 검토 ⑤ 근거별 적용 검토</strong><code>/chat/completions</code> JSON 응답</div></div>
+  <div class="row" data-l="ai"><div class="c ai"><strong>민감정보 가능성 검토</strong><code>prompts.json</code>의 <code>classify_privacy_items</code> → ‘가능성 높음 / 확인 필요’. 실패는 ‘미확인’으로 표시(높음으로 표시 안 함)</div></div>
+  <div class="none">—</div>
+  <div class="row" data-l="ai"><div class="c ai"><strong>/search</strong>웹 검색 → 법령명 선택 → 원문 후보에서 조문 선택 → 업무 관련성 재검토(<code>not_supported</code> 제외)</div><div class="c ai"><strong>/review (선택)</strong>항목별 적용 가능 / 추가 확인 필요 / 권장 안 함. 결과는 HMAC 서명 5분 유효</div></div>
+  <div class="none">—</div>
+  <div class="none">—</div>
+
+  <!-- 법령 -->
+  <div class="lane law" data-l="law">법령 API<small>국가법령정보센터 DRF · 법령 MCP</small></div>
+  <div class="none">—</div>
+  <div class="none">—</div>
+  <div class="row" data-l="law"><div class="c law"><strong>현행 법령 조회</strong><code>lawSearch.do</code>(target=law) → <code>lawService.do</code> 전문. 법령별 상위 10개 조문을 원문 후보로 추림</div><div class="c law"><strong>대체 경로</strong>조회 실패 시 법령 MCP(<code>search_law</code>, <code>get_law_text</code>, JSON-RPC)</div></div>
+  <div class="row" data-l="law"><div class="c law"><strong>기준 조문</strong>개인정보 보호법 제23조, 같은 법 시행령 제18조 원문</div></div>
+  <div class="none">—</div>
+  <div class="row" data-l="law"><div class="c law"><strong>검색·본문·검증</strong>법률·시행령·시행규칙만(행정규칙 제외). 캐시: 목록 5분, 본문 1시간, 최대 64개·32MB + Cache API</div></div>
+  <div class="none">—</div>
+  <div class="none">—</div>
+ </div>
+ </div>
+ <p class="hint">표가 넓으면 가로로 스크롤하세요. 위 버튼으로 사람·AI·법령 API 개입 지점만 강조할 수 있습니다. AI 대화는 선택 경로이며, 완료되면 1~3단계 내용이 채워진 상태로 4단계 화면으로 이동합니다.</p>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+ <h2>AI는 제안하고, 원문이 검증하고, 사람이 결정합니다</h2>
+ <div class="flow">
+  <div class="ai"><b>AI가 하는 일</b>공식 사이트 검색, 실제 원문 후보 중 조문 선택, 항목·기간 초안, 민감정보 가능성, 적용 가능성 의견. 조문 번호를 기억으로 만들지 않고, 원문 밖 조문은 버립니다.</div>
+  <div class="law"><b>코드가 확인하는 일</b>AI가 낸 항목·기간의 인용문이 실제 원문에 있는지 문자열 대조, 공식 조문 존재 확인, HMAC 서명(대화 24시간·검토 5분), 포괄 조항 단독 적용 거부.</div>
+  <div class="hu"><b>사람이 정하는 일</b>분류 확정, 적용 항목 체크와 ‘적용’ 클릭, 문구 수정, 최종 저장. AI 의견은 참고이며 법률 자문이나 적법성 보증이 아닙니다.</div>
+ </div>
+</div></div>
+
+<div class="band sec"><div class="wrap grid2">
+ <div>
+  <h2>API 경로 한눈에</h2>
+  <div class="scroll" style="border:0">
+  <table class="stack">
+   <thead><tr><th>경로</th><th>쓰는 곳</th><th>AI</th><th>외부 호출</th></tr></thead>
+   <tbody>
+    <tr><td data-l="경로"><code>GET /api/status</code></td><td data-l="쓰는 곳">페이지 로드</td><td data-l="AI"><span class="tag no">없음</span></td><td data-l="외부 호출">없음 · CSRF 쿠키 발급</td></tr>
+    <tr><td data-l="경로"><code>/api/work/plan</code></td><td data-l="쓰는 곳">AI 업무 대화</td><td data-l="AI"><span class="tag ai">최대 5종</span></td><td data-l="외부 호출">OpenRouter · DRF · MCP</td></tr>
+    <tr><td data-l="경로"><code>/api/privacy/classify</code></td><td data-l="쓰는 곳">1단계</td><td data-l="AI"><span class="tag ai">1회</span></td><td data-l="외부 호출">OpenRouter · DRF</td></tr>
+    <tr><td data-l="경로"><code>/api/law/search</code></td><td data-l="쓰는 곳">3단계 AI 검색</td><td data-l="AI"><span class="tag ai">여러 회</span></td><td data-l="외부 호출">OpenRouter · DRF · MCP</td></tr>
+    <tr><td data-l="경로"><code>/api/law/review</code></td><td data-l="쓰는 곳">3단계 직접 추가(선택)</td><td data-l="AI"><span class="tag ai">1회</span></td><td data-l="외부 호출">OpenRouter · DRF</td></tr>
+    <tr><td data-l="경로"><code>/api/law/catalog</code> · <code>/count</code></td><td data-l="쓰는 곳">법령명 검색·전체 건수</td><td data-l="AI"><span class="tag no">없음</span></td><td data-l="외부 호출"><span class="tag law">DRF</span></td></tr>
+    <tr><td data-l="경로"><code>/api/law/articles</code> · <code>/basis</code></td><td data-l="쓰는 곳">조문 목록·보호법 근거</td><td data-l="AI"><span class="tag no">없음</span></td><td data-l="외부 호출"><span class="tag law">DRF</span></td></tr>
+    <tr><td data-l="경로"><code>/api/law/verify</code></td><td data-l="쓰는 곳">조·항·호 원문 확인</td><td data-l="AI"><span class="tag no">없음</span></td><td data-l="외부 호출"><span class="tag law">DRF</span> · proofToken</td></tr>
+    <tr><td data-l="경로"><code>/api/law/apply</code></td><td data-l="쓰는 곳">근거 적용 직전</td><td data-l="AI"><span class="tag no">없음</span></td><td data-l="외부 호출"><span class="tag law">DRF</span> 캐시 우회</td></tr>
+   </tbody>
+  </table>
+  </div>
+ </div>
+ <div>
+  <h2>모든 요청의 공통 안전장치</h2>
+  <ul class="list">
+   <li><b>같은 사이트 확인</b>CSRF 쿠키와 <code>X-CSRF-Token</code> 일치, Origin·Sec-Fetch-Site 검사, JSON만 허용</li>
+   <li><b>요청 한도 (IP별)</b>전체 API 분당 60회, AI 경로 분당 6회 (Cloudflare Rate Limiting 바인딩)</li>
+   <li><b>크기 제한</b>일반 24KB, <code>/work/plan</code>·<code>/apply</code> 96KB</li>
+   <li><b>보내는 데이터</b>AI에는 항목명·목적·공식 조문만. 실제 개인정보 값·키는 보내지 않고 <code>data_collection: deny</code> 요청</li>
+   <li><b>저장 안 함</b>서버 DB 없음. 상태는 브라우저 sessionStorage와 서버 서명 토큰으로만 유지</li>
+  </ul>
+ </div>
+</div></div>
+
+<div class="band sec"><div class="wrap grid2">
+ <div>
+  <h2>사용하는 패키지와 도구</h2>
+  <div class="scroll" style="border:0">
+  <table class="stack">
+   <thead><tr><th>이름</th><th>역할</th><th>위치</th></tr></thead>
+   <tbody>
+    <tr><td data-l="이름"><code>fast-xml-parser</code> 5.12</td><td data-l="역할">법령 XML 원문을 조·항·호 구조로 파싱</td><td data-l="위치">Worker 런타임</td></tr>
+    <tr><td data-l="이름"><code>pdf-lib</code> · <code>fontkit</code></td><td data-l="역할">PDF 생성, 한글 글꼴 내장</td><td data-l="위치">브라우저 (export-assets)</td></tr>
+    <tr><td data-l="이름"><code>pdfjs</code></td><td data-l="역할">출력 PDF 렌더링 검증</td><td data-l="위치">테스트</td></tr>
+    <tr><td data-l="이름"><code>wrangler</code> 4.168 · <code>esbuild</code></td><td data-l="역할">Worker 번들·배포</td><td data-l="위치">개발 도구</td></tr>
+    <tr><td data-l="이름"><code>miniflare</code> · Playwright</td><td data-l="역할">workerd 런타임 테스트, 화면 회귀 테스트</td><td data-l="위치">테스트</td></tr>
+    <tr><td data-l="이름">Python 3.12 표준 라이브러리</td><td data-l="역할">로컬 서버 <code>server.py</code> (같은 API, 별도 패키지 없음)</td><td data-l="위치">로컬 개발</td></tr>
+   </tbody>
+  </table>
+  </div>
+ </div>
+ <div>
+  <h2>외부 서비스와 설정값</h2>
+  <ul class="list">
+   <li><b>OpenRouter</b><code>openrouter.ai/api/v1/chat/completions</code>, <code>/responses</code> · 키 <code>OPENROUTER_API_KEY</code> · 모델 <code>OPENROUTER_MODEL</code> (운영 기본 openai/gpt-6-luna)</li>
+   <li><b>국가법령정보센터 Open API</b><code>www.law.go.kr/DRF/lawSearch.do</code>, <code>lawService.do</code> · 인증 <code>LAW_API_OC</code> · 요청당 제한 시간, 일시 실패 1회 재시도</li>
+   <li><b>법령 MCP (대체 경로)</b><code>mcp.gomdori.app/law</code> · AI 대화·AI 검색에서만 허용, 법령 식별자만 전송</li>
+   <li><b>설정 파일</b><code>web-search.json</code>(검색 도메인·횟수), <code>evidence-discovery.json</code>(법령군·조문 수), <code>assistant-policy.json</code>·<code>prompts.json</code>(프롬프트), <code>work-defaults.json</code>(기본 문구)</li>
+  </ul>
+ </div>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+ <footer>저장소 코드(<code>backend/cloudflare/*.mjs</code>, <code>frontend/*.js</code>, <code>wrangler.jsonc</code>, <code>package.json</code>)와 <code>backend/docs</code> 문서를 기준으로 2026-11-30에 정리했습니다. 수치(한도·캐시·토큰)는 설정 파일 값이며 실제 응답 시간이나 정확도를 뜻하지 않습니다.</footer>
+</div></div>
+
+<script>
+{
+ const map=document.getElementById('map');
+ const buttons=[...document.querySelectorAll('.filters button')];
+ const rows=[...map.querySelectorAll('.row,.lane')];
+ const pick=f=>{
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===f)));
+  map.classList.toggle('focus',Boolean(f));
+  rows.forEach(r=>r.classList.toggle('on',Boolean(f)&&r.dataset.l===f));
+  map.querySelectorAll('.none').forEach(n=>n.style.opacity=f?'.22':'');
+ };
+ buttons.forEach(b=>b.addEventListener('click',()=>pick(b.dataset.f)));
+}
+</script>
