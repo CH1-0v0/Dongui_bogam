@@ -50,9 +50,9 @@ export default {async fetch(request,env,ctx){
    return json(await routes[path](api,data));
   }
   // Defense in depth: even if dist/ is misbuilt, sensitive paths cannot reach the asset binding.
-  const publicFile=path==='/'||['/index.html','/app.js','/style.css','/law-basis.js','/basis-rules.json','/pdf-export.js','/assistant.js','/quick-templates.js','/hwpx-template.json'].includes(path)||/^\/export-assets\/[A-Za-z0-9._-]+\.(?:js|ttf|txt)$/.test(path);
+  const publicFile=path==='/'||['/index.html','/favicon.ico','/app.js','/style.css','/law-basis.js','/basis-rules.json','/pdf-export.js','/assistant.js','/quick-templates.js','/hwpx-template.json'].includes(path)||/^\/export-assets\/[A-Za-z0-9._-]+\.(?:js|ttf|txt)$/.test(path);
   if(!publicFile)return json({error:'요청한 파일이 없습니다.'},404);
   if(!['GET','HEAD'].includes(request.method))return json({error:'허용되지 않은 요청입니다.'},405);
-  const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);for(const [k,v]of Object.entries(policy))headers.set(k,v);if(['/', '/index.html','/app.js','/style.css','/law-basis.js','/basis-rules.json','/pdf-export.js','/assistant.js','/quick-templates.js','/hwpx-template.json'].includes(path))headers.set('Cache-Control','no-cache');return new Response(response.body,{status:response.status,headers});
+  const response=await env.ASSETS.fetch(request);const headers=new Headers(response.headers);for(const [k,v]of Object.entries(policy))headers.set(k,v);if(['/', '/index.html','/favicon.ico','/app.js','/style.css','/law-basis.js','/basis-rules.json','/pdf-export.js','/assistant.js','/quick-templates.js','/hwpx-template.json'].includes(path))headers.set('Cache-Control','no-cache');return new Response(response.body,{status:response.status,headers});
  }catch(e){if(!(e instanceof ApiError))console.error(JSON.stringify(failureDiagnostics(e)));return json({error:e instanceof ApiError?e.message:'서버에서 요청을 처리하지 못했습니다. 설정과 API 연결을 확인하세요.'},e instanceof ApiError?e.status:500);}
 }};
