@@ -154,7 +154,8 @@ export class LegalApi {
  }
  async apiLaw(endpoint,params={}){
   const oc=this.env.LAW_API_OC;if(!oc)fail('법령 검색을 위해 서버에 LAW_API_OC를 설정해 주세요.',503);
-  const query=new URLSearchParams({OC:oc,target:'law',type:'JSON',...params});query.sort();
+  // Since 2026-11-30 DRF lawSearch.do answers type=JSON with totalCnt 0 while XML lists the laws; search in XML.
+  const query=new URLSearchParams({OC:oc,target:'law',type:endpoint==='lawSearch.do'?'XML':'JSON',...params});query.sort();
   // Hash credentials and parameters before using any persistent cache key. The day
   // partitions freshness at Korean midnight; versioned bodies retain their MST.
   const key=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('v3|'+today()+'|'+endpoint+'?'+query)));
@@ -167,7 +168,9 @@ export class LegalApi {
    const edge=globalThis.caches?.default;
    const canUseEdge=()=>!this.allowMcp&&edge&&this.cacheOperations<24&&this.calls+this.cacheOperations<46;
    if(!this.forceFresh&&canUseEdge()){this.cacheOperations++;try{const cached=await edge.match(cacheRequest);if(cached&&Number(cached.headers.get('X-Law-Expires'))>Date.now()){const raw=await readLimited(cached);const root=parseLaw(raw);if(!officialLawPayload(root))throw Error('invalid cached law');remember(raw,root,Number(cached.headers.get('X-Law-Expires')));return root;}}catch{}}
-   const raw=await this.upstream('https://www.law.go.kr/DRF/'+endpoint+'?'+query);const root=parseLaw(raw);
+   let raw=await this.upstream('https://www.law.go.kr/DRF/'+endpoint+'?'+query),root=parseLaw(raw);
+   // A JSON body without any article or basic info gets one XML retry before it is treated as a result.
+   if(query.get('type')==='JSON'&&!find(root,'조문단위')&&!find(root,'기본정보')){const xml=new URLSearchParams(query);xml.set('type','XML');xml.sort();raw=await this.upstream('https://www.law.go.kr/DRF/'+endpoint+'?'+xml);root=parseLaw(raw);}
    // Cache only recognized successful public-law payloads, never errors, user
    // submissions, AI decisions, or credentials. Expired entries are never served.
    const cacheable=officialLawPayload(root);

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>개인정보 동의서 자동 생성 도구 | 동의보감 AI</title><link rel="stylesheet" href="style.css?v=20261127-document-workspace"><script defer src="law-basis.js"></script><script defer src="quick-templates.js"></script><script defer src="assistant.js"></script><script defer src="app.js?v=20261127-document-workspace"></script></head>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동의보감 AI</title><link rel="icon" href="favicon.ico" type="image/x-icon"><link rel="stylesheet" href="style.css?v=20261130-item-indent"><script defer src="law-basis.js"></script><script defer src="quick-templates.js"></script><script defer src="assistant.js?v=20261130-work-error"></script><script defer src="app.js?v=20261130-work-summary"></script></head>
 <body><header><div class="head"><button class="brand" data-go="0"><svg class="brandicon" width="32" height="32" viewBox="0 0 1086 1086" aria-hidden="true" focusable="false">
   <circle cx="543" cy="543" r="543" fill="#131c27"/>
   <g fill="none" stroke="#f6f4ef" stroke-width="48" stroke-linecap="round" stroke-linejoin="round">
@@ -16,7 +16,7 @@
  </div>
  <h3>작성 방법</h3>
  <ol>
-  <li>처음부터 작성하려면 ‘동의서 생성’, 업무 양식을 불러오려면 ‘빠른 생성’을 선택하세요.</li>
+  <li>처음부터 작성하려면 ‘동의서 생성’, 양식이나 AI로 작성하려면 ‘빠른 생성’을 선택하세요.</li>
   <li>기관명, 개인정보 항목명, 이용 목적과 보유기간을 입력하세요.</li>
   <li>항목의 분류와 필수 여부를 확인하고, 업무에 적용할 처리 근거를 검토하세요.</li>
   <li>미리보기에서 문구를 확인한 뒤 동의서를 완성하고 저장하거나 인쇄하세요.</li>
@@ -29,12 +29,20 @@
  </ul>
 </dialog><dialog id="quick-create" aria-labelledby="quick-create-title">
  <div class="panelhead">
-  <h2 id="quick-create-title">자주 쓰는 동의서</h2>
+  <h2 id="quick-create-title">빠른 생성</h2>
   <form method="dialog"><button>닫기</button></form>
  </div>
- <form class="quick-create-form">
+ <div class="quick-methods">
+  <button type="button" data-quick-method="template">양식 선택하기</button>
+  <button class="primary" type="button" data-quick-method="ai">AI와 대화하며 작성하기</button>
+ </div>
+ <form data-work-home hidden>
+  <label class="field"><span>업무 설명</span><textarea name="business" maxlength="1500" minlength="4" required placeholder="예: 외부 강사에게 일회성 강의료를 지급하려고 합니다. 실제 개인의 식별번호는 적지 마세요."></textarea></label>
+  <div class="actions"><button type="button" data-quick-method="choose">← 뒤로 가기</button><button class="primary" type="submit">AI와 대화 시작</button></div>
+ </form>
+ <form class="quick-create-form" hidden>
   <label class="field"><span>동의서 양식</span>
-   <select name="template" required autofocus><option value="">양식을 선택하세요</option></select>
+   <select name="template" required><option value="">양식을 선택하세요</option></select>
   </label>
   <div id="quick-preview" hidden>
    <label class="field"><span>문서 제목</span><input data-quick-title required maxlength="200"></label>
@@ -44,6 +52,7 @@
    <div class="field"><span>작성 전 확인 (안내사항)</span><p class="muted" data-quick-note></p></div>
   </div>
   <div class="actions">
+   <button type="button" data-quick-method="choose">← 뒤로 가기</button>
    <button class="primary" type="submit" disabled>이 양식으로 시작</button>
   </div>
  </form>

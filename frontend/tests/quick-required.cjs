@@ -32,6 +32,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3055';
    const index=await page.evaluate(title=>quickTemplates.findIndex(template=>template.title===title),title);
    assert.ok(index>=0,title);
    await page.locator('[data-quick-create]').click();
+   await page.locator('[data-quick-method="template"]').click();
    await page.locator('[name=template]').selectOption(String(index));
    const items=page.locator('[data-quick-items]');
    if(addAffiliation)await items.fill(await items.inputValue()+', 소속');

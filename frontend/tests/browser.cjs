@@ -13,7 +13,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000';
   const stage3=async()=>{
    const ready=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/status'&&r.ok());
    await page.goto(base);
-   await page.locator('[data-quick-create]').click();await page.locator('[name=template]').selectOption('1');
+   await page.locator('[data-quick-create]').click();await page.locator('[data-quick-method=\"template\"]').click();await page.locator('[name=template]').selectOption('1');
    await page.locator('.quick-create-form [type=submit]').click();await require('./educational-fixture.cjs')(page);
    await page.evaluate(v=>{state.agency=v;},'가온시 평생학습관');
    await page.locator('[data-bulk-required=collect][value=required]').click();
@@ -246,7 +246,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000';
   await page.route('**/api/law/catalog',r=>r.fulfill({json:{laws:[{law:'작은 시험법',mst:'123',kind:'법률',department:'시험',effectiveDate:'20200101'}],cursor:null,hasNext:false}}));await page.locator('[data-law-query]').fill('시험');await page.locator('[data-catalog-search]').click();await page.waitForFunction(()=>document.querySelector('.catalog-results').getAttribute('aria-busy')==='false');assert.equal(await page.locator('[data-catalog-law]').count(),1);assert.match(await page.locator('.catalog-feedback').innerText(),/전체 1건/);assert.equal(await page.locator('.catalog-results').evaluate(e=>e.clientHeight),64);
   console.log('PASS full paragraph, legitimate-interest warning, select-all, application without AI, and compact single result');
   await page.locator('[data-ai-law]').click();await page.waitForSelector('[data-candidate]');
-  await page.locator('#homeNav').click();await page.locator('[data-quick-create]').click();await page.locator('[name=template]').selectOption('1');
+  await page.locator('#homeNav').click();await page.locator('[data-quick-create]').click();await page.locator('[data-quick-method=\"template\"]').click();await page.locator('[name=template]').selectOption('1');
   page.once('dialog',dialog=>dialog.accept());await page.locator('.quick-create-form [type=submit]').click();await require('./educational-fixture.cjs')(page);
   await page.evaluate(v=>{state.agency=v;},'새 문서 기관');await page.locator('[data-bulk-required=collect][value=required]').click();
   await page.locator('[data-next]').click();await page.locator('[data-next]').click();

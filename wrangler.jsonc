@@ -4,6 +4,7 @@
   "main": "backend/cloudflare/worker.mjs",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "preview_urls": false,
   "assets": {"directory": "./dist", "binding": "ASSETS", "run_worker_first": true},
   // AI source retrieval uses the official API first; direct registration remains on the official API.
   "vars": {

@@ -1131,17 +1131,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/quick-templates.js':
             templates = json.loads((ROOT / 'design' / 'quick-templates.json').read_text(encoding='utf-8'))
             return self.respond(200, ('const quickTemplates = ' + json.dumps(templates, ensure_ascii=False) + ';').encode(), 'text/javascript; charset=utf-8')
-        static = {'/index.html', '/assistant.js', '/app.js', '/law-basis.js', '/basis-rules.json', '/style.css', '/pdf-export.js', '/hwpx-template.json'}
+        static = {'/index.html', '/favicon.ico', '/assistant.js', '/app.js', '/law-basis.js', '/basis-rules.json', '/style.css', '/pdf-export.js', '/hwpx-template.json'}
         assets = '/export-assets/'
         is_asset = path.startswith(assets) and re.fullmatch(r'[A-Za-z0-9._-]+\.(?:js|ttf|txt)', path[len(assets):])
         if path not in static and not is_asset:
             return self.respond(404, {'error': '요청한 파일이 없습니다.'})
-        sources = {'assistant.js':'frontend/assistant.js','index.html':'frontend/index.html','app.js':'frontend/app.js','law-basis.js':'frontend/law-basis.js','basis-rules.json':'backend/basis-rules.json','style.css':'design/style.css','pdf-export.js':'frontend/pdf-export.js','hwpx-template.json':'design/hwpx-template.json'}
+        sources = {'assistant.js':'frontend/assistant.js','index.html':'frontend/index.html','favicon.ico':'frontend/favicon.ico','app.js':'frontend/app.js','law-basis.js':'frontend/law-basis.js','basis-rules.json':'backend/basis-rules.json','style.css':'design/style.css','pdf-export.js':'frontend/pdf-export.js','hwpx-template.json':'design/hwpx-template.json'}
         file = ROOT / (('design' + path) if is_asset else sources[path.lstrip('/')])
         if not file.is_file() or not file.resolve().is_relative_to(ROOT):
             return self.respond(404, {'error': '요청한 파일이 없습니다.'})
         mime = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
-                '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8'}
+                '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'}
         self.respond(200, file.read_bytes(), mime[file.suffix])
 
     def do_POST(self):
