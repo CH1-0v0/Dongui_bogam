@@ -177,7 +177,16 @@ async function finishWork(){
  for(const [key,plan] of Object.entries(s.groups)){
   const g=state.groups[key];g.enabled=true;g.purpose=plan.purpose;g.period=plan.period;g.optionalPurpose=plan.optionalPurpose||'';g.optionalPeriod=plan.optionalPeriod||'';g.recipient=plan.recipient;g.outside=plan.outside;g.aiDraft=plan.periodOrigin==='draft'||plan.items.some(i=>i.origin==='draft');if(plan.agency)state.agency=plan.agency;
   for(const row of plan.items){const i=add(key,row.name,row.required);i.kind=row.classification==='rnn'?'unique':row.classification;}
-  const bundleId=id();for(const proof of [...plan.grounds,...(plan.proposedGrounds||[])]){const ids=g.items.filter(i=>proof.itemNames.map(standardItemName).includes(i.name)).map(i=>i.id);if(ids.length)state.grounds.push({...proof,id:id(),bundleId,ids,conditionsConfirmed:!proof.applicationPending,authorityConfirmed:!proof.applicationPending,specific:proof.basisCode==='residentLaw'&&!proof.applicationPending,bundleSupplement:!proof.applicationPending&&['residentLaw','sensitiveLaw','uniqueLaw'].includes(proof.basisCode)});}
+  const bundleId=id(),supplementCodes=['residentLaw','sensitiveLaw','uniqueLaw'];
+  const pushGround=(proof,ids,pending)=>{if(ids.length)state.grounds.push({...proof,applicationPending:pending,id:id(),bundleId,ids,conditionsConfirmed:!pending,authorityConfirmed:!pending,specific:proof.basisCode==='residentLaw'&&!pending,bundleSupplement:!pending&&supplementCodes.includes(proof.basisCode)});};
+  for(const proof of [...plan.grounds,...(plan.proposedGrounds||[])]){
+   const targets=g.items.filter(i=>proof.itemNames.map(standardItemName).includes(i.name));
+   // A verified general ground applies to general items even while the AI marks it pending;
+   // resident numbers and sensitive or unique identifiers still need confirmation in step 3.
+   if(!proof.applicationPending||supplementCodes.includes(proof.basisCode)){pushGround(proof,targets.map(i=>i.id),Boolean(proof.applicationPending));continue;}
+   pushGround(proof,targets.filter(i=>i.kind==='general').map(i=>i.id),false);
+   pushGround(proof,targets.filter(i=>i.kind!=='general').map(i=>i.id),true);
+  }
   if(plan.items.some(i=>i.pending)||(plan.proposedGrounds||[]).length)state.autoDraftWarnings.push(assistantLabels[key]+' 관련 근거와 항목을 3단계에서 확인·수정할 수 있습니다.');
   if(!g.items.length||!g.period)state.autoDraftWarnings.push(assistantLabels[key]+' 항목·보유기간 중 확인하지 못한 내용이 있습니다.');
  }
