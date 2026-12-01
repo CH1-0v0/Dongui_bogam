@@ -577,10 +577,12 @@ function saveGround(){
  if(draft.candidateKey&&!draft.conditionsConfirmed){feedback('법령의 적용 요건을 확인하세요.');return;}
  if(requiresResidentConfirmation(draft)&&!draft.specific){feedback('주민등록번호의 구체적 처리 허용 요건을 확인하세요.');return;}
  const bundleId=draft.bundleId||id();
- const saved={...draft,bundleId,conditionsConfirmed:draft.candidateKey?draft.conditionsConfirmed:true,ids,id:draft.editId||id(),cite:cite(draft),specific:requiresResidentConfirmation(draft)&&draft.specific};
+ const saved={...draft,bundleId,applicationPending:false,conditionsConfirmed:draft.candidateKey?draft.conditionsConfirmed:true,ids,id:draft.editId||id(),cite:cite(draft),specific:requiresResidentConfirmation(draft)&&draft.specific};
  if(draft.candidateKey){lawSearch.showAlternatives??={};lawSearch.showAlternatives[draft.type]=false;const n=lawSearch.candidates.findIndex((c,index)=>candidateKey(c,index)===draft.candidateKey);lawSearch.candidateOpen??={};if(n>=0)lawSearch.candidateOpen[n]=false;if(lawSearch.drafts)delete lawSearch.drafts[draft.candidateKey];}
  const additions=(draft.additionalGrounds||[]).map(proof=>({...saved,...proof,id:id(),bundleId,bundleSupplement:true,ids:ids.filter(key=>lawClassification(getItem(key))===LawBasis.rules[proof.basisCode].supplement),conditionsConfirmed:true,specific:proof.basisCode==='residentLaw'&&draft.specific})).filter(b=>b.ids.length);
- state.grounds=[...state.grounds.filter(b=>draft.bundleId?b.bundleId!==draft.bundleId:b.id!==saved.id),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();lawSearch.reviewed=true;message='선택한 항목에 근거를 적용했습니다.';render();
+ // Replace only this ground, plus the supplements it re-saves; other grounds sharing the bundle stay.
+ const prior=state.grounds.find(b=>b.id===saved.id),resaves=additions.length||prior?.additionalGrounds?.length;
+ state.grounds=[...state.grounds.filter(b=>b.id!==saved.id&&!(draft.bundleId&&resaves&&b.bundleSupplement&&b.bundleId===draft.bundleId)),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();lawSearch.reviewed=true;message='선택한 항목에 근거를 적용했습니다.';render();
 }
 async function applyGround(){
  const draft=state.groundDraft,rule=LawBasis.rules[draft?.basisCode];if(!draft||!rule||lawActionBusy)return;
