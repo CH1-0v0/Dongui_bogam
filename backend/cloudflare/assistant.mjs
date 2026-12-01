@@ -121,14 +121,14 @@ export async function workPlan(api,data){
   researchMaterial=searchMode==='profile'?null:{report:clean(research.report,6000),sources:(research.sources||[]).slice(0,8).map(s=>({url:s.url,title:clean(s.title,200),excerpt:clean(s.excerpt,500)}))};
   discoveryFailures=planned.rejected||[];const found=[...new Map(planned.candidates.filter(c=>!c.discoveryError).map(c=>[JSON.stringify([c.law,c.article,c.basisCode,c.type]),Object.fromEntries(['law','article','paragraph','clause','basisCode','type'].map(k=>[k,clean(c[k],100)]))])).values()];
   const identity=r=>JSON.stringify([r.law,r.article,r.basisCode,r.type]),protectedIds=new Set([...previous.items.map(i=>i.sourceId),previous.period?.sourceId]);
-  if(withholding){const suggested=defaults.withholdingGrounds.filter(known=>impliedWithholding||found.some(r=>identity(r)===identity(known))||!found.some(r=>r.basisCode===known.basisCode));const other=found.filter(r=>!suggested.some(known=>identity(r)===identity(known)));found.splice(0,found.length,...other.slice(0,8-suggested.length),...suggested);}
+  if(withholding){const suggested=defaults.withholdingGrounds.filter(known=>impliedWithholding||known.law==='소득세법'&&defaults.fixedWithholdingArticles.includes(known.article)||found.some(r=>identity(r)===identity(known))||!found.some(r=>r.basisCode===known.basisCode));const other=found.filter(r=>!suggested.some(known=>identity(r)===identity(known)));found.splice(0,found.length,...other.slice(0,8-suggested.length),...suggested);}
   found.length=Math.min(found.length,8);
   for(const ref of found)if(!refs.some(r=>identity(r)===identity(ref))){if(refs.length<8)refs.push(ref);else{const replace=refs.findIndex((r,i)=>!protectedIds.has('S'+i)&&!found.some(n=>identity(n)===identity(r)));if(replace>=0)refs[replace]=ref;}}
  }
  const sources=[],failures=discoveryFailures.map(r=>({law:r.law,reason:r.reason}));
  const focusResident=withholding||/주민(?:등록)?번호/.test(userText)||previous.items.some(i=>classification(i.name)==='rnn');
  const identifierLaws=discoveryScope(context).identifierLaws||[];
- const refPriority=r=>{if(r.basisCode==='residentLaw')return withholding&&r.law==='국세기본법 시행령'&&r.article==='68'?0:identifierLaws.includes(r.law)?1:2;if(supplementCodes.includes(r.basisCode))return 5;return withholding&&r.law==='소득세법'&&r.article==='127'?3:4;};
+ const refPriority=r=>{if(r.basisCode==='residentLaw')return withholding&&r.law==='국세기본법 시행령'&&r.article==='68'?0:identifierLaws.includes(r.law)?1:2;if(supplementCodes.includes(r.basisCode))return 5;return withholding&&r.law==='소득세법'&&defaults.fixedWithholdingArticles.includes(r.article)?3:4;};
  const verificationOrder=[...refs.entries()].sort((a,b)=>focusResident?refPriority(a[1])-refPriority(b[1]):a[0]-b[0]);
  const critical=new Set(focusResident?[verificationOrder.find(([,r])=>r.basisCode==='residentLaw')?.[0],verificationOrder.find(([,r])=>!['residentLaw','sensitiveLaw','uniqueLaw'].includes(r.basisCode))?.[0]].filter(Number.isInteger):[]);
  for(const [index,ref] of verificationOrder){if(api.calls+api.cacheOperations>=(critical.has(index)?40:34)){failures.push({law:ref.law,reason:'request_budget'});continue;}try{let proof;try{proof=await api.verify(ref);}catch(error){if(error instanceof ApiError&&(ref.paragraph||ref.clause)&&/요청한 항|요청한 호|조·항·호 번호/.test(error.message)){const articleRef={...ref,paragraph:'',clause:''};proof=await api.verify(articleRef);refs[index]=articleRef;}else throw error;}sources.push({id:'S'+index,proof,text:proof.articleExcerpt||proof.paragraphExcerpt||proof.excerpt});}catch(e){if(!(e instanceof ApiError))throw e;failures.push({law:ref.law,reason:e.status>=500?'unavailable':'not_verified'});}}
@@ -174,8 +174,21 @@ export async function workPlan(api,data){
  // Results are applied in source order, so the outcome does not depend on which review finishes first.
  const isSupplement=s=>supplementCodes.includes(s.proof.basisCode);
  for(const result of await Promise.all(sources.filter(s=>!isSupplement(s)).map(s=>reviewSource(s,[]))))applyReview(result);
+ // Withholding work always applies the Income Tax Act duty (Article 127) and the receipt form delegated by
+ // Article 145(2), whose enforcement-rule form records the resident number, to every item.
+ let fixedPermission=null;
+ if(withholding){const names=[...new Set([...reviewItems.map(i=>i.name),...(residentExcluded?[]:['주민등록번호'])])];
+  for(const article of defaults.fixedWithholdingArticles){const fixed=defaults.withholdingGrounds.find(g=>g.law==='소득세법'&&g.article===article);const source=sources.find(s=>s.proof.law==='소득세법'&&s.proof.article===article&&(s.proof.paragraph||'')===(fixed?.paragraph||''));if(!source)continue;
+   for(const list of [grounds,proposedGrounds])for(let k=list.length-1;k>=0;k--)if(list[k].law==='소득세법'&&list[k].article===article&&!supplementCodes.includes(list[k].basisCode))list.splice(k,1);
+   grounds.push({...source.proof,itemNames:names,reason:defaults.statementGroundReason});}
+  // Article 145(2) delegates the receipt form that records the resident number, so it also serves as the
+  // specific resident number permission for withholding work.
+  if(!residentExcluded){try{const proof=await api.verify(defaults.withholdingPermission);fixedPermission={...proof,itemNames:['주민등록번호'],reason:defaults.statementGroundReason};grounds.push(fixedPermission);residentCheck={status:'confirmed',cite:proof.cite,excerpt:proof.excerpt,checks:[],explanation:defaults.statementGroundReason};}catch(error){if(!(error instanceof ApiError))throw error;failures.push({law:defaults.withholdingPermission.law,reason:error.status>=500?'unavailable':'not_verified'});}}
+  // The fixed grounds cover every item, so other general grounds no longer wait for confirmation on them.
+  if(grounds.some(g=>g.reason===defaults.statementGroundReason))for(let k=proposedGrounds.length-1;k>=0;k--){const g=proposedGrounds[k];if(supplementCodes.includes(g.basisCode))continue;const left=g.itemNames.filter(n=>!names.includes(n));if(left.length)proposedGrounds[k]={...g,itemNames:left};else proposedGrounds.splice(k,1);}}
  const confirmedGrounds=grounds.filter(g=>!supplementCodes.includes(g.basisCode)).map(g=>({cite:g.cite,excerpt:g.excerpt,itemNames:g.itemNames}));
  for(const result of await Promise.all(sources.filter(isSupplement).map(s=>reviewSource(s,confirmedGrounds))))applyReview(result);
+ if(fixedPermission)for(let k=proposedGrounds.length-1;k>=0;k--)if(proposedGrounds[k].basisCode==='residentLaw')proposedGrounds.splice(k,1);
  if(periodReview){const review=await periodReview;if(review.verdict!=='possible'){if(review.verdict!=='not_supported')lawPeriodDraft=lawPeriodSuggestion(period,periodSource?.proof?.cite,review.reason);period='';periodOrigin='';periodStatus=['needs_information','not_supported'].includes(review.verdict)?review.verdict:'review_incomplete';}else{periodStatus='verified';period=periodValue(period);}}
  mark('review');
  const kept=keptPeriodChoice(userText);

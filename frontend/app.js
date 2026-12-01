@@ -577,10 +577,12 @@ function saveGround(){
  if(draft.candidateKey&&!draft.conditionsConfirmed){feedback('법령의 적용 요건을 확인하세요.');return;}
  if(requiresResidentConfirmation(draft)&&!draft.specific){feedback('주민등록번호의 구체적 처리 허용 요건을 확인하세요.');return;}
  const bundleId=draft.bundleId||id();
- const saved={...draft,bundleId,conditionsConfirmed:draft.candidateKey?draft.conditionsConfirmed:true,ids,id:draft.editId||id(),cite:cite(draft),specific:requiresResidentConfirmation(draft)&&draft.specific};
+ const saved={...draft,bundleId,applicationPending:false,conditionsConfirmed:draft.candidateKey?draft.conditionsConfirmed:true,ids,id:draft.editId||id(),cite:cite(draft),specific:requiresResidentConfirmation(draft)&&draft.specific};
  if(draft.candidateKey){lawSearch.showAlternatives??={};lawSearch.showAlternatives[draft.type]=false;const n=lawSearch.candidates.findIndex((c,index)=>candidateKey(c,index)===draft.candidateKey);lawSearch.candidateOpen??={};if(n>=0)lawSearch.candidateOpen[n]=false;if(lawSearch.drafts)delete lawSearch.drafts[draft.candidateKey];}
  const additions=(draft.additionalGrounds||[]).map(proof=>({...saved,...proof,id:id(),bundleId,bundleSupplement:true,ids:ids.filter(key=>lawClassification(getItem(key))===LawBasis.rules[proof.basisCode].supplement),conditionsConfirmed:true,specific:proof.basisCode==='residentLaw'&&draft.specific})).filter(b=>b.ids.length);
- state.grounds=[...state.grounds.filter(b=>draft.bundleId?b.bundleId!==draft.bundleId:b.id!==saved.id),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();lawSearch.reviewed=true;message='선택한 항목에 근거를 적용했습니다.';render();
+ // Replace only this ground, plus the supplements it re-saves; other grounds sharing the bundle stay.
+ const prior=state.grounds.find(b=>b.id===saved.id),resaves=additions.length||prior?.additionalGrounds?.length;
+ state.grounds=[...state.grounds.filter(b=>b.id!==saved.id&&!(draft.bundleId&&resaves&&b.bundleSupplement&&b.bundleId===draft.bundleId)),saved,...additions];state.groundDraft=null;editorOpen=false;state.edits={};syncGrounds();lawSearch.reviewed=true;message='선택한 항목에 근거를 적용했습니다.';render();
 }
 async function applyGround(){
  const draft=state.groundDraft,rule=LawBasis.rules[draft?.basisCode];if(!draft||!rule||lawActionBusy)return;
@@ -1052,7 +1054,7 @@ quickForm.addEventListener('submit',async e=>{
  if(names.length>60){alert('개인정보 항목은 60개 이하로 입력해 주세요.');return;}
  for(const field of quickPreview.querySelectorAll('[required]')){if(!field.value.trim())field.value='';if(!field.reportValidity())return;}
  if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 선택한 양식으로 바꾸시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 저장본도 삭제됩니다.'))return;
- const previous=state,request=++quickRequest,draft=newDraft();
+ const previous=state,request=++quickRequest,draft=newDraft();let residentChecks=[];
  const stillCurrent=()=>request===quickRequest&&quickDialog.open&&state===previous;
  draft.title=quickPreview.querySelector('[data-quick-title]').value.trim();
  if(draft.title===template.title)draft.outputDefaults={title:draft.title};
@@ -1071,20 +1073,22 @@ quickForm.addEventListener('submit',async e=>{
    const plan=await fetchWorkPlan({business:collect.purpose,key:'collect',messages:[],manual:{items:names.join(', '),period:collect.period}},null,true);
    if(!stillCurrent())return;
    const bundleId=id();
-   for(const proof of plan.grounds||[]){
+   const supplementCodes=['residentLaw','sensitiveLaw','uniqueLaw'];
+   for(const proof of [...(plan.grounds||[]),...(plan.proposedGrounds||[])]){
     const rule=LawBasis.rules[proof.basisCode];
-    if(!rule||rule.effect==='consent'||proof.applicationPending||!Array.isArray(proof.itemNames))continue;
-    const specific=proof.basisCode==='residentLaw';
-    const ground={...proof,id:id(),bundleId,conditionsConfirmed:true,authorityConfirmed:true,specific,bundleSupplement:specific};
-    if(!LawBasis.valid(ground,'collect'))continue;
+    if(!rule||rule.effect==='consent'||!Array.isArray(proof.itemNames))continue;
     const confirmed=new Set(proof.itemNames.map(standardItemName));
-    const ids=collect.items.filter(i=>{
-     const classification=rnn(i.name)?'rnn':kind(i);
-     if(!confirmed.has(i.name)||rule.supplement&&rule.supplement!==classification)return false;
-     return classification!=='rnn'||plan.residentCheck?.status==='confirmed';
-    }).map(i=>i.id);
-    if(ids.length)draft.grounds.push({...ground,ids});
+    const targets=collect.items.filter(i=>confirmed.has(i.name)&&(!rule.supplement||rule.supplement===(rnn(i.name)?'rnn':kind(i))));
+    // Verified general grounds apply to general items at once. Resident numbers and sensitive or
+    // unique identifiers keep a not-yet-applied ground so step 3 shows it for confirmation.
+    const ready=targets.filter(i=>{const classification=rnn(i.name)?'rnn':kind(i);
+     if(classification==='rnn')return !proof.applicationPending&&plan.residentCheck?.status==='confirmed';
+     return !proof.applicationPending||!supplementCodes.includes(proof.basisCode)&&classification==='general';});
+    const waiting=targets.filter(i=>!ready.includes(i));
+    if(ready.length){const specific=proof.basisCode==='residentLaw';const ground={...proof,applicationPending:false,id:id(),bundleId,ids:ready.map(i=>i.id),conditionsConfirmed:true,authorityConfirmed:true,specific,bundleSupplement:specific};if(LawBasis.valid(ground,'collect'))draft.grounds.push(ground);}
+    if(waiting.length)draft.grounds.push({...proof,applicationPending:true,id:id(),bundleId,ids:waiting.map(i=>i.id),conditionsConfirmed:false,authorityConfirmed:false,specific:false,bundleSupplement:false});
    }
+   residentChecks=plan.residentCheck?.status==='confirmed'?[]:(plan.residentCheck?.checks||[]);
   }catch{
    // Leave unconfirmed items for legal review in the draft.
   }finally{
@@ -1101,7 +1105,7 @@ quickForm.addEventListener('submit',async e=>{
  if(step===1)step=0;
  lawSearch.inputSnapshot=lawInputSnapshot();
  await go(residentPending?3:4);
- if(residentPending)feedback('주민등록번호 처리 근거를 확인하지 못했습니다. 일반 처리 근거와 구체적인 처리 허용 근거를 확인해 주세요.');
+ if(residentPending)feedback(draft.grounds.some(g=>g.applicationPending&&g.basisCode==='residentLaw')?'주민등록번호 근거 후보를 입력했습니다. 적용 요건을 확인한 뒤 적용해 주세요.'+(residentChecks.length?' 확인할 내용: '+residentChecks.map(q=>q.split(/\s*O:/)[0]).join(' / '):''):'주민등록번호 처리 근거를 확인하지 못했습니다. 일반 처리 근거와 구체적인 처리 허용 근거를 확인해 주세요.');
  else if(reviewPending)feedback('근거가 확인된 항목만 고지사항에 반영했습니다. 나머지 항목의 처리 근거는 필요할 때 3단계에서 추가로 확인할 수 있습니다.');
 });
 function showItemNameNotice(previous,current){
