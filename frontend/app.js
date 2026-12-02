@@ -1108,6 +1108,10 @@ quickForm.addEventListener('submit',async e=>{
     if(waiting.length)draft.grounds.push({...proof,applicationPending:true,id:id(),bundleId,ids:waiting.map(i=>i.id),conditionsConfirmed:false,authorityConfirmed:false,specific:false,bundleSupplement:false});
    }
    residentChecks=plan.residentCheck?.status==='confirmed'?[]:(plan.residentCheck?.checks||[]);
+   // Items the user added follow the AI's required/optional judgment for this purpose; template items stay required.
+   const judged=new Map([...(plan.items||[]),...(plan.retainedItems||[]),...(plan.suggestedItems||[])].filter(i=>typeof i?.required==='boolean').map(i=>[standardItemName(i.name),i.required]));
+   for(const item of collect.items)if(!templateNames.has(item.name)&&!rnn(item.name)&&judged.has(item.name))item.required=judged.get(item.name);
+   collect.items=[...collect.items.filter(i=>i.required),...collect.items.filter(i=>!i.required)];
   }catch{
    // Leave unconfirmed items for legal review in the draft.
   }finally{
