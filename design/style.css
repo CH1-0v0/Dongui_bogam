@@ -773,3 +773,4 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 @media(max-width:420px){.class-pair{grid-template-columns:minmax(0,1fr)}}
 .class-solo{padding:0;border:0}
 .class-solo>.class-card{flex:1;min-height:150px}
+.required-slot{visibility:hidden;pointer-events:none}
