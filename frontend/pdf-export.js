@@ -97,7 +97,8 @@ export async function createPdf(body,tableGrid){
   const heading=element.tHead?.rows[0];
   const widths=Array.from(heading.cells,cell=>{
    const text=nodeText(cell);
-   return ['구분','처리 방식'].includes(text)?.55:text==='개인정보 항목'?1.25:1;
+   const split=nodeText(heading.cells[0])==='구분';
+   return text==='구분'?.32:text==='처리 방식'?.55:text==='개인정보 항목'?1.25:split&&text.includes('이용 목적')?1.23:1;
   });
   const total=widths.reduce((sum,width)=>sum+width,0);
   const columns=widths.map(width=>contentWidth*width/total);

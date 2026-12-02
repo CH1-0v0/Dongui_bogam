@@ -824,3 +824,11 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 /* Identical closed disclosure geometry; native markers follow the same heading font. */
 .refusal-panel>summary,.consent-required-panel>summary{line-height:1.65}
 .refusal-panel:not([open]),.consent-required-panel:not([open]){padding-block:20px}
+
+/* Reserve only two characters for the consent kind; give the reclaimed width to purpose. */
+.doc-table-split{table-layout:fixed}
+.doc-table-split thead th:first-child{width:8.42%;white-space:nowrap;padding-inline:3px}
+.doc-table-split tbody th{white-space:nowrap;padding-inline:3px}
+.doc-table-split thead th:nth-last-child(3){width:32.9%}
+.doc-table-split thead th:nth-last-child(2){width:32.37%}
+.doc-table-split thead th:last-child{width:26.31%}

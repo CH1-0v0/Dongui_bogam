@@ -19,7 +19,9 @@ for table in body.findall('.//p:tbl',ns):
     if not cells: continue
     if text(cells[0]).strip()=='구분':
         width=int(table.find('p:sz',ns).get('width'))
-        assert int(cells[0].find('p:cellSz',ns).get('width'))<width*.12
+        assert int(cells[0].find('p:cellSz',ns).get('width'))<width*.09
+        if len(cells)==4:
+            assert int(cells[2].find('p:cellSz',ns).get('width'))>width*.32
     if table.get('borderFillIDRef')=='3' and table.get('colCnt')=='1':
         margin=table.find('p:inMargin',ns)
         assert int(margin.get('top'))>=400 and int(margin.get('bottom'))>=400
