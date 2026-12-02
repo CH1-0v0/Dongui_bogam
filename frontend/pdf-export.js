@@ -219,8 +219,8 @@ export async function createPdf(body,tableGrid){
     const lines=wrapText(question,regular,size,contentWidth-answer-2*pad),rowHeight=lines.length*leading+2*pad-4;
     if(first)y-=4;
     room(rowHeight);
-    page.drawRectangle({x:margin,y:y-rowHeight,width:contentWidth-answer,height:rowHeight,borderWidth:.7,borderColor:ink});
-    page.drawRectangle({x:margin+contentWidth-answer,y:y-rowHeight,width:answer,height:rowHeight,borderWidth:.7,borderColor:ink});
+    page.drawRectangle({x:margin,y:y-rowHeight,width:contentWidth-answer,height:rowHeight,borderWidth:.5,borderColor:border});
+    page.drawRectangle({x:margin+contentWidth-answer,y:y-rowHeight,width:answer,height:rowHeight,borderWidth:.5,borderColor:border});
     lines.forEach((line,n)=>draw(line,margin+pad,y-pad+1-size-n*leading,regular,size,ink));
     draw(choices,margin+contentWidth-answer,y-(rowHeight+size)/2+1,bold,size,ink,answer,'center');
     y-=rowHeight;
@@ -260,7 +260,7 @@ export async function createPdf(body,tableGrid){
  if(pages.length>1)pages.forEach((pdfPage,index)=>{
   const label=(index+1)+' / '+pages.length;
   const size=9;
-  pdfPage.drawText(label,{font:regular,size,color:ink,x:(pageWidth-regular.widthOfTextAtSize(label,size))/2,y:15*mm});
+  pdfPage.drawText(label,{font:regular,size,color:ink,x:(pageWidth-regular.widthOfTextAtSize(label,size))/2,y:7.5*mm-size/2});
  });
  const blob=new Blob([await pdf.save()],{type:'application/pdf'});blob.pageCount=pages.length;return blob;
 }

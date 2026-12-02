@@ -204,7 +204,7 @@ def work_plan(data, api):
         api.validate_context({'items':[{'name':'업무 설명','purpose':user_text[i:i+450],'type':kind,'context':kind,'classification':'general'}]})
     if not api.os.environ.get('OPENROUTER_API_KEY') or not api.os.environ.get('LAW_API_OC'):
         raise api.ApiError('AI 및 공식 법령 연결 설정을 확인해 주세요.',503)
-    review_purpose = '\n'.join([('처리: 목적 외 제공' if kind=='outside' else '처리: 제3자 제공') if flow=='provide' else '처리: 목적 외 이용' if flow=='extra' else '처리: 수집·이용',business[:500]] + [m['content'][:250] for m in messages if m['role']=='user'][-3:] + [manual['agency']])[:1500]
+    review_purpose = '\n'.join([('처리: 목적 외 제3자 제공' if kind=='outside' else '처리: 제3자 제공') if flow=='provide' else '처리: 목적 외 이용' if flow=='extra' else '처리: 수집·이용',business[:500]] + [m['content'][:250] for m in messages if m['role']=='user'][-3:] + [manual['agency']])[:1500]
     recent_users=[m for m in messages if m['role']=='user']
     latest_user=recent_users[-1]['content'] if recent_users else ''
     asks_ground=bool(re.search(r'근거|법령|수집.*가능',latest_user) and re.search(r'[?？]|나요|가요|까요|습니까|정말|궁금|확인해|알려',latest_user))

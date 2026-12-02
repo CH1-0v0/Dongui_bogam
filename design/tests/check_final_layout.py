@@ -20,7 +20,7 @@ for table in body.findall('.//p:tbl',ns):
     if text(cells[0]).strip()=='구분':
         width=int(table.find('p:sz',ns).get('width'))
         assert int(cells[0].find('p:cellSz',ns).get('width'))<width*.12
-    if table.get('borderFillIDRef')=='3':
+    if table.get('borderFillIDRef')=='3' and table.get('colCnt')=='1':
         margin=table.find('p:inMargin',ns)
         assert int(margin.get('top'))>=400 and int(margin.get('bottom'))>=400
 assert all(p.get('breakNonLatinWord')=='KEEP_WORD' for p in head.findall('.//h:breakSetting',ns))
@@ -36,7 +36,7 @@ print('PASS HWPX narrow classification column, generous vertical margins, word w
 questions=[p for p in body.findall('.//p:p',ns) if '▶' in text(p) and '동의하십니까?' in text(p) and p.find('.//p:tbl',ns) is None]
 assert len(questions)==7,len(questions)
 assert all(text(q).startswith('▶ ') for q in questions)
-for name in ['목적 외 이용','목적 외 제공','홍보 또는 마케팅 관련']:
+for name in ['목적 외 이용','목적 외 제3자 제공','홍보 또는 마케팅 관련']:
     assert sum(name in text(q) for q in questions)==1
 assert all('수집 목적 외 제공' not in text(q) for q in questions)
 styles={s.get('id'):s for s in head.findall('.//h:charPr',ns)}
@@ -53,9 +53,19 @@ else:
     assert any(d['rect'].width>480 and d['rect'].y0<80 for d in pdf[0].get_drawings())
     all_text=''.join(''.join(p.get_text().split()) for p in pdf)
     assert all_text.count('동의하십니까?')==7
-    assert '목적외이용에동의하십니까?' in all_text and '목적외제공에동의하십니까?' in all_text
+    assert '목적외이용에동의하십니까?' in all_text and '목적외제3자제공에동의하십니까?' in all_text
     assert '홍보또는마케팅관련연락을받는것에동의하십니까?' in all_text
-    assert '일반개인정보(필수)의수집·이용에동의하십니까?' in all_text
-    assert '일반개인정보(선택)의수집·이용에동의하십니까?' in all_text
+    assert '[필수]일반개인정보의수집·이용에동의하십니까?' in all_text
+    assert '[선택]일반개인정보의수집·이용에동의하십니까?' in all_text
+    for index, page in enumerate(pdf):
+        numbers = page.search_for(f'{index+1} / {len(pdf)}')
+        assert len(numbers) == 1
+        assert numbers[0].y0 > page.rect.height - 15*72/25.4
+        assert abs((numbers[0].x0+numbers[0].x1)/2-page.rect.width/2)<1
+        # Main table and consent box rectangles use the same half-point stroke/color.
+        boxes=[d for d in page.get_drawings() if d['type']=='s' and abs(d['width']-.5)<.01]
+        assert boxes
+        assert all(abs(d['color'][0]-.56)<.01 for d in boxes)
+    assert '목적외제3자제공' in all_text
     pdf[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save('.test-output/final-pdf-first.png')
     print('PASS A4 multi-page PDF retains all seven scope-specific choices and combined general table')

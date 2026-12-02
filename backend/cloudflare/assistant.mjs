@@ -91,7 +91,7 @@ export function assistantInput(data){
 export async function workPlan(api,data){
  const input=assistantInput(data),{business,type,flow,messages,manual,userText}=input;
  if(!api.env.OPENROUTER_API_KEY||!api.env.LAW_API_OC)throw new ApiError('AI 및 공식 법령 연결 설정을 확인해 주세요.',503);
- let reviewPurpose=[flow==='provide'?(type==='outside'?'처리: 목적 외 제공':'처리: 제3자 제공'):flow==='extra'?'처리: 목적 외 이용':'처리: 수집·이용',business.slice(0,500),...messages.filter(m=>m.role==='user').slice(-3).map(m=>m.content.slice(0,250)),manual.agency?'처리 기관: '+manual.agency:''].join('\n').slice(0,1500);
+ let reviewPurpose=[flow==='provide'?(type==='outside'?'처리: 목적 외 제3자 제공':'처리: 제3자 제공'):flow==='extra'?'처리: 목적 외 이용':'처리: 수집·이용',business.slice(0,500),...messages.filter(m=>m.role==='user').slice(-3).map(m=>m.content.slice(0,250)),manual.agency?'처리 기관: '+manual.agency:''].join('\n').slice(0,1500);
  const recentUsers=messages.filter(m=>m.role==='user');
  const asksGround=/근거|법령|수집.*가능/.test(recentUsers.at(-1)?.content||'')&&/[?？]|나요|가요|까요|습니까|정말|궁금|확인해|알려/.test(recentUsers.at(-1)?.content||'');
  const searchPurpose=[business.slice(0,170),...recentUsers.slice(-2).map(m=>m.content.slice(0,150))].join('\n').slice(0,500);
