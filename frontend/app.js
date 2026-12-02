@@ -821,7 +821,8 @@ function ensureOutputDefaults(){
 // Items processed under a legal basis are not listed: they need no consent, so required/optional does not apply.
 let consentRequiredOpen=false;
 function consentRequiredPanel(){
- const rows=entries().filter(e=>e.key!=='marketing'&&!rnn(e.i.name)&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
+ // Sensitive and unique identifiers take their own separate consent, so required/optional does not apply to them.
+ const rows=entries().filter(e=>e.key!=='marketing'&&lawClassification(e.i)==='general'&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
  if(!rows.length)return '';
  return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">동의를 받는 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p><div class="consent-required-list">${rows.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,e.i.name)}</div>`).join('')}</div></details>`;
 }
