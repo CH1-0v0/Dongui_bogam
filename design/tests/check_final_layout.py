@@ -88,3 +88,14 @@ for table in body.findall('.//p:tbl',ns):
 assert '홍보 또는 마케팅 관련 개인정보(선택)' in text(body)
 assert any(text(q)=='▶ [선택] 홍보 또는 마케팅 관련 개인정보의 수집·이용에 동의하십니까?' for q in questions)
 print('PASS HWPX title starts immediately, refusal notes have no left margin, consent cells centered, exact marketing text')
+
+last_data_width=None
+for table in body.findall('.//p:tbl',ns):
+    cells=table.findall('p:tr/p:tc',ns)
+    if not cells: continue
+    columns=int(table.get('colCnt'))
+    if columns>=3:
+        last_data_width=int(cells[columns-1].find('p:cellSz',ns).get('width'))
+    elif columns==2 and '□ 동의' in text(cells[1]):
+        assert int(cells[1].find('p:cellSz',ns).get('width'))==last_data_width
+print('PASS HWPX consent divider aligns with the preceding retention column')
