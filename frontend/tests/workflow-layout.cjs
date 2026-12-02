@@ -32,7 +32,8 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3008';
  }
  await page.setViewportSize({width:1280,height:1000});
  const headingStyle=await page.locator('.class-box-title').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));assert.deepEqual(headingStyle,{bg:'rgb(23, 23, 23)',color:'rgb(255, 255, 255)'});
- const deleteStyle=await page.locator('.class-item .danger').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color,height:n.getBoundingClientRect().height}));assert.equal(deleteStyle.bg,'rgb(255, 255, 255)');assert.equal(deleteStyle.color,'rgb(200, 33, 57)');assert.ok(deleteStyle.height>=44);
+ const deleteStyle=await page.locator('.class-item .danger').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color,height:n.getBoundingClientRect().height}));assert.equal(deleteStyle.bg,'rgb(255, 255, 255)');assert.equal(deleteStyle.color,'rgb(200, 33, 57)');assert.equal(deleteStyle.height,36);
+ const rowHeight=await page.locator('.class-item').first().evaluate(n=>n.getBoundingClientRect().height);assert.ok(rowHeight>=56&&rowHeight<=57,'single-line rows retain original height: '+rowHeight);
  const item=page.locator('[data-class-group=collect] .class-item').filter({hasText:'상담메모'});
  await item.locator('[data-drag-item]').dragTo(page.locator('[data-drop-group=collect][data-drop-category=optional]'));
  assert.equal(await page.locator('[data-drop-group=collect][data-drop-category=optional] .class-item').filter({hasText:'상담메모'}).count(),1);

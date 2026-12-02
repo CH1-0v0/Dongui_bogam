@@ -773,8 +773,8 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .class-box .class-card>h3{display:flex;align-items:center;gap:7px;padding-bottom:10px;border-bottom:1px solid var(--line);margin:0 0 6px}
 .class-box .class-card>h3 .pill{padding:0;background:transparent;color:var(--muted);font-size:12px;font-weight:400;min-width:0}
 .class-box .class-item:first-of-type{border-top:0}
-.class-box .class-item{padding:10px 0}
-.class-box .class-item .danger{color:#c82139;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:8px 7px;min-height:44px;font-size:12px}
+.class-box .class-item{padding:6px 0}
+.class-box .class-item .danger{color:#c82139;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:5px;min-height:36px;font-size:12px}
 .class-box .class-item .danger:hover{background:var(--soft)}
 @media(max-width:820px){.classification-section .class-grid.class-grid-choice,.classification-section .class-grid.class-grid-flat{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.class-pair{grid-template-columns:minmax(0,1fr)}.class-pair>.class-card+.class-card{border-left:0;border-top:1px solid var(--line)}}
