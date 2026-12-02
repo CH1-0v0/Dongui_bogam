@@ -476,7 +476,7 @@ body{word-break:keep-all;overflow-wrap:break-word}.doc-table td,.doc-table th{wo
 .final-review li{padding-block:8px}.final-review li p{margin:5px 0 0;line-height:1.65}.final-review ul{margin-block:8px}.final-review .human-review{margin:12px 0;padding:12px}.final-review .review-checks{padding-block:11px}.final-review .review-check-description{margin-top:5px}
 @media print{#print .doc h1{border:1px solid #8e9eb5;padding:10px;word-break:keep-all}}
 @media(max-width:570px){.preview-edit-actions{width:100%;justify-content:flex-end}.a4-page-nav{gap:5px}.a4-page-nav button{font-size:12px;padding:6px 8px}}
-.doc .signature-date{margin-bottom:2em}.doc .doc-agency{margin-top:calc(18px + 1em)}
+.doc .signature-date{padding-top:1.5em;margin-bottom:2em}.doc .doc-agency{margin-top:calc(18px + 1em)}
 .class-item b,.item-picker button,.catalog-result strong,.candidate-title,.doc-text,.final-review p{word-break:keep-all;overflow-wrap:break-word}
 /* Reviewed laws have a distinct title band and clear expanded-content hierarchy. */
 .law-options-group>summary{background:var(--soft);padding:9px 12px;border-radius:7px;font-weight:800}
@@ -773,8 +773,8 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .class-box .class-card>h3{display:flex;align-items:center;gap:7px;padding-bottom:10px;border-bottom:1px solid var(--line);margin:0 0 6px}
 .class-box .class-card>h3 .pill{padding:0;background:transparent;color:var(--muted);font-size:12px;font-weight:400;min-width:0}
 .class-box .class-item:first-of-type{border-top:0}
-.class-box .class-item{padding:10px 0}
-.class-box .class-item .danger{color:#c82139;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:8px 7px;min-height:44px;font-size:12px}
+.class-box .class-item{padding:6px 0}
+.class-box .class-item .danger{color:#c82139;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:5px;min-height:36px;font-size:12px}
 .class-box .class-item .danger:hover{background:var(--soft)}
 @media(max-width:820px){.classification-section .class-grid.class-grid-choice,.classification-section .class-grid.class-grid-flat{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.class-pair{grid-template-columns:minmax(0,1fr)}.class-pair>.class-card+.class-card{border-left:0;border-top:1px solid var(--line)}}
@@ -824,3 +824,11 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 /* Identical closed disclosure geometry; native markers follow the same heading font. */
 .refusal-panel>summary,.consent-required-panel>summary{line-height:1.65}
 .refusal-panel:not([open]),.consent-required-panel:not([open]){padding-block:20px}
+
+/* Reserve only two characters for the consent kind; give the reclaimed width to purpose. */
+.doc-table-split{table-layout:fixed}
+.doc-table-split thead th:first-child{width:8.42%;white-space:nowrap;padding-inline:3px}
+.doc-table-split tbody th{white-space:nowrap;padding-inline:3px}
+.doc-table-split thead th:nth-last-child(3){width:32.9%}
+.doc-table-split thead th:nth-last-child(2){width:32.37%}
+.doc-table-split thead th:last-child{width:26.31%}

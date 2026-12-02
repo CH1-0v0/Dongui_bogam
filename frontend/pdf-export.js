@@ -97,7 +97,8 @@ export async function createPdf(body,tableGrid){
   const heading=element.tHead?.rows[0];
   const widths=Array.from(heading.cells,cell=>{
    const text=nodeText(cell);
-   return ['구분','처리 방식'].includes(text)?.55:text==='개인정보 항목'?1.25:1;
+   const split=nodeText(heading.cells[0])==='구분';
+   return text==='구분'?.32:text==='처리 방식'?.55:text==='개인정보 항목'?1.25:split&&text.includes('이용 목적')?1.23:1;
   });
   const total=widths.reduce((sum,width)=>sum+width,0);
   const columns=widths.map(width=>contentWidth*width/total);
@@ -208,7 +209,7 @@ export async function createPdf(body,tableGrid){
    else if(node.matches('.doc-agency')){y-=16.5;paragraph(nodeText(node),{font:bold,size:15,align:'center'});}
    else if(node.matches('.guardian-heading')){y-=16.5;paragraph(nodeText(node),{font:bold,align:'right'});}
    else if(node.matches('.doc-intro'))paragraph(nodeText(node),{after:16.5});
-   else if(node.closest('.sign'))paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});
+   else if(node.closest('.sign')){if(node.matches('.signature-date')){room(33);y-=16.5;}paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});}
    else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11,after:4,keep:24});
    // The consent line follows its refusal note closely.
    else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',after:node.closest('.doc-consent')?2:8});
