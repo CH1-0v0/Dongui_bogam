@@ -33,9 +33,9 @@ assert not text(children[agency-1]).strip() and not text(children[agency-2]).str
 assert '거부할 경우,' not in text(body)
 print('PASS HWPX narrow classification column, generous vertical margins, word wrapping and extra date/agency spacing')
 
-questions=[p for p in body.findall('.//p:p',ns) if '▷' in text(p) and '동의하십니까?' in text(p) and p.find('.//p:tbl',ns) is None]
+questions=[p for p in body.findall('.//p:p',ns) if '▶' in text(p) and '동의하십니까?' in text(p) and p.find('.//p:tbl',ns) is None]
 assert len(questions)==7,len(questions)
-assert all(text(q).startswith((' ▷','\u00a0▷')) for q in questions)
+assert all(text(q).startswith('▶ ') for q in questions)
 for name in ['목적 외 이용','목적 외 제공','홍보 또는 마케팅 관련']:
     assert sum(name in text(q) for q in questions)==1
 assert all('수집 목적 외 제공' not in text(q) for q in questions)

@@ -690,7 +690,8 @@ const refusalText = (s,editable) => {
  const saved=state.refusals[s.k]?.trim(),custom=s.required==='선택'&&saved&&!isDefaultRefusal(s,saved),text=custom?saved.replace(/^(?:동의하지\s*않는\s*경우|동의를\s*거부할\s*경우)\s*,?\s*/,''):saved&&!isDefaultRefusal(s,saved)?saved:defaultRefusal(s);
  return documentField(sectionTitle(s)+' 동의 거부 시 불이익','refusals.'+s.k,text,editable,'doc-refusal-text');
 };
-const note = text => `<p class="doc-note"><span class="doc-note-marker" aria-hidden="true">※</span> <span>${text}</span></p>`;
+// The marker keeps its trailing space so wrapped lines start right after "※ " (hanging indent).
+const note = text => `<p class="doc-note"><span class="doc-note-marker" aria-hidden="true">※ </span><span>${text}</span></p>`;
 const defaultRefusal=s=>s.required==='선택'?'동의하지 않아도 불이익이 없습니다.':'서비스를 받을 수 없습니다.';
 // Earlier drafts stored the previous optional-consent default; treat it as the default too.
 const legacyOptionalRefusal='동의를 거부해도 불이익이 없습니다.';
@@ -706,6 +707,7 @@ const documentField = (label,path,value,editable,className='') => `<span class="
 const editableText = (label,key,value,editable) => `<span class="doc-text" ${editable?`contenteditable="plaintext-only" role="textbox" aria-label="${safe(label)}" data-edit="${key}"`:''}>${safe(state.edits[key]??value)}</span>`;
 const noticeBasisText=item=>[...new Set((item.bases||[]).filter(b=>LawBasis.rules[b.basisCode]?.effect!=='consent').map(b=>[...new Set([LawBasis.rules[b.basisCode]?.pipa,b.cite].filter(Boolean))].join(' · ')))].join(' / ');
 const documentCategory=s=>s.key==='extra'?'목적 외 이용':s.key==='provide'?(s.g.outside?'목적 외 제공':'제3자 제공'):s.key==='marketing'?'홍보 또는 마케팅 관련 개인정보 수집·이용':s.classification==='general'?(s.required==='필수'?'일반 개인정보(필수)':'일반 개인정보(선택)'):s.classification==='sensitive'?(s.required==='필수'?'민감정보(필수)':'민감정보(선택)'):s.classification==='rnn'?'고유식별정보(주민등록번호)':categoryNames[s.classification];
+const choiceQuestion=s=>s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것에 동의하십니까?':safe(refusalTag(s)+(s.key==='collect'&&s.classification==='general'?'일반 개인정보':s.key==='collect'&&s.classification==='sensitive'?'민감정보':documentCategory(s)))+(s.key==='collect'?'의 수집·이용':'')+'에 동의하십니까?';
 const importantText=text=>`<strong class="doc-important">${text}</strong>`;
 function categoryTable(rows,editable){
  const first=rows[0],provider=first.key==='provide';
@@ -717,7 +719,7 @@ function categoryTable(rows,editable){
   const text=editableText({purpose:'이용 목적',period:'보유 및 이용기간',recipient:'제공받는 자'}[key],keys[0],row.g[key],editable);
   return `<td data-merge-keys="${safe(JSON.stringify(keys))}"${end-index>1?` rowspan="${end-index}"`:''}>${important?importantText(text):text}</td>`;
  };
- return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">▷ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
+ return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}</div>`).join('')}${rows.filter(s=>s.key==='marketing').map(s=>`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`).join('')}<div class="doc-choices">${rows.map(s=>`<p class="doc-choice" data-consent-choice="${s.k}"><span class="doc-text">▶ ${choiceQuestion(s)}</span><strong>□ 동의　 □ 미동의</strong></p>`).join('')}</div></article>`;
 }
 function noticeIntroduction(rows){
  const citationsByAction=new Map();
@@ -909,7 +911,7 @@ function reviewDocument(){
  const audit=consent.map(s=>{
   const scope=[...body.querySelectorAll('[data-consent-section]')].find(n=>n.dataset.consentSection===s.k);
   const items=[...body.querySelectorAll('[data-consent-items]')].find(n=>n.dataset.consentItems===s.k);
-  const choice=scope?.querySelector('.doc-choice')?.textContent||'';
+  const choice=[...body.querySelectorAll('[data-consent-choice]')].find(n=>n.dataset.consentChoice===s.k)?.textContent||'';
   const checks=[['수집·이용 목적',Boolean(sharedValue(s.k+'.purpose'))],['개인정보 항목',Boolean(items?.textContent.trim())],['보유·이용기간',Boolean(sharedValue(s.k+'.period'))],['동의 거부권',/동의를 거부할 (?:수|권리가) 있습니다/.test(scope?.querySelector('.doc-note')?.textContent||'')],['거부 시 불이익 또는 불이익 없음 안내',Boolean(scope?.querySelector('.doc-refusal-text')?.textContent.trim())]];
   if(s.key==='provide')checks.unshift(['제공받는 자',Boolean(sharedValue(s.k+'.recipient'))]);
   if(s.key==='provide')checks[checks.findIndex(c=>c[0]==='수집·이용 목적')][0]='제공받는 자의 이용 목적';
@@ -1681,6 +1683,7 @@ async function createHwpx(body){
  const keepBody=tableCenter+3,keepNote=tableCenter+4,marketingLine=tableCenter+5;
  const shape=(base,id,edit)=>edit(header.match(new RegExp('<hh:paraPr id="'+base+'"[\\s\\S]*?<\\/hh:paraPr>'))[0].replace('id="'+base+'"','id="'+id+'"'));
  const keep=xml=>xml.replace('keepWithNext="0"','keepWithNext="1"');
+ header=header.replace(/(<hh:paraPr id="21"[\s\S]*?<\/hh:paraPr>)/,xml=>xml.replace(/<hc:intent value="-1250"/g,'<hc:intent value="-1151"').replace(/<hc:left value="1250"/g,'<hc:left value="1151"'));
  const extraParagraphs=shape(0,keepBody,keep)+shape(21,keepNote,keep)+shape(0,marketingLine,xml=>keep(xml).replace(/<hc:left value="0"/g,'<hc:left value="1100"'));
  header=header.replace(/(<hh:paraProperties itemCnt=")(\d+)(")/,(_,a,n,b)=>a+(Number(n)+6)+b).replace('</hh:paraProperties>',tableParagraphs+extraParagraphs+'</hh:paraProperties>');
  const charIds=[...header.matchAll(/<hh:charPr id="(\d+)"/g)].map(m=>Number(m[1]));
@@ -1698,22 +1701,23 @@ async function createHwpx(body){
   }
   visit(cell);return lines.map(parts=>richParagraph(parts.join('')||run('',0),tableCenter)).join('');
  };
- const choiceTable=(question,choices)=>{
-  const widths=[34189,14000],texts=[question,choices];
-  const cells=texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableRight,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="1800"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc>`).join('');
-  return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="1" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="1800" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr>${cells}</hp:tr></hp:tbl></hp:run></hp:p>`;
+ const choiceTable=rows=>{
+  const widths=[34189,14000],rowHeight=1800;
+  const cells=rows.map((texts,row)=>'<hp:tr>'+texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableRight,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="${row}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="${rowHeight}"/><hp:cellMargin left="510" right="510" top="200" bottom="200"/></hp:tc>`).join('')+'</hp:tr>').join('');
+  return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="2" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="${rowHeight*rows.length}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="510" right="510" top="200" bottom="200"/>${cells}</hp:tbl></hp:run></hp:p>`;
  };
  const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="600" right="600" top="400" bottom="400"/><hp:tr><hp:tc name="" header="0" hasMargin="1" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
  const paragraphs=documents.flatMap(doc=>{let previous=null;const noticeContent=[];return [...doc.querySelectorAll('h1,h3,table,p')].flatMap(node=>{
    const gap=(node.matches('h3,.guardian-heading,.sign > p:first-child,.doc-agency')&&previous&&!previous.matches('.doc-intro'))?[paragraph('',0,0),...(node.matches('.doc-agency')?[paragraph('',0,0)]:[])]:[];previous=node;
-   const section=node.closest('.doc-category'),lastChoice=section&&[...section.querySelectorAll('.doc-choice')].at(-1)===node;
+   const section=node.closest('.doc-category'),lastChoice=section&&section.querySelector('.doc-choice')===node;
    const keepTogether=xml=>section&&!lastChoice?xml.replace(/^(<hp:p [^>]*?)paraPrIDRef="0"/,'$1paraPrIDRef="'+keepBody+'"').replace(/^(<hp:p [^>]*?)paraPrIDRef="21"/,'$1paraPrIDRef="'+keepNote+'"'):xml;
    const finish=content=>{const result=[...(node.matches('.doc-notice-heading')?[]:gap),...(Array.isArray(content)?content:[content]).map(keepTogether),...(node.matches('h1,.doc-intro,.signature-date')?[paragraph('',0,0)]:[])];if(node.closest('.notice-section')){noticeContent.push(...result);return [];}if(noticeContent.length){const frame=noticeFrame(noticeContent);noticeContent.length=0;return [frame,...result];}return result;};
    if(node.matches('table'))return finish(hwpxTable(node,paragraph,nextId,preview,cellRenderer));
    if(node.matches('.doc-choice')){
-    const [question,choices]=[...node.children].map(child=>child.textContent);
-    preview.push(question+' '+choices);
-    return finish(choiceTable(' '+question,choices));
+    if(node.previousElementSibling?.matches('.doc-choice'))return [];
+    const rows=[...node.parentElement.querySelectorAll('.doc-choice')].map(choice=>[...choice.children].map(child=>child.textContent));
+    for(const [question,choices] of rows)preview.push(question+' '+choices);
+    return finish(choiceTable(rows));
    }
    const line=node.querySelector('.signature-line');
    if(line){
@@ -1731,7 +1735,7 @@ async function createHwpx(body){
  if(!paragraphs.length)throw new Error('No document to export');
  // Keep the template's section and column settings, and append editable paragraphs.
  files['Contents/section0.xml']=files['Contents/section0.xml']
-  .replace(/<hp:margin[^>]*\/>/,'<hp:margin header="2835" footer="4252" gutter="0" left="5669" right="5669" top="4252" bottom="2835"/>')
+  .replace(/<hp:margin[^>]*\/>/,'<hp:margin header="2835" footer="2835" gutter="0" left="5669" right="5669" top="4252" bottom="4252"/>')
   .replace('</hp:ctrl>','</hp:ctrl><hp:ctrl><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar=""/></hp:ctrl>')
   .replace('</hs:sec>',()=>paragraphs.join('')+'</hs:sec>');
  files['Contents/content.hpf']=files['Contents/content.hpf'].replace('CONSENTTITLE',()=>safe(documents[0].querySelector('h1').textContent));
