@@ -68,7 +68,9 @@ export async function createPdf(body,tableGrid){
  ]);
  const ink=rgb(.10,.15,.23), blue=rgb(33/255,84/255,199/255), border=rgb(.56,.62,.71), fill=rgb(.94,.96,.99);
  let page,y;
- function nextPage(){page=pdf.addPage([pageWidth,pageHeight]);y=pageHeight-topMargin;}
+ // Measuring renders onto a page that draws nothing and only counts page breaks.
+ const blankPage={drawText(){},drawRectangle(){}};let measuring=false,measuredBreaks=0;
+ function nextPage(){if(measuring){measuredBreaks++;y=pageHeight-topMargin;return;}page=pdf.addPage([pageWidth,pageHeight]);y=pageHeight-topMargin;}
  function room(height){if(y-height<bottomMargin)nextPage();}
  function draw(text,x,baseline,font,size,color,width=0,align='left'){
   if(!text)return;
@@ -76,8 +78,8 @@ export async function createPdf(body,tableGrid){
   if(align==='right')x+=width-font.widthOfTextAtSize(text,size);
   page.drawText(text,{x,y:baseline,font,size,color});
  }
- function paragraph(text,{font=regular,size=11,color=ink,align='left',after=8,keep=0,prefix=''}={}){
-  const indent=prefix?font.widthOfTextAtSize(prefix+' ',size):0;
+ function paragraph(text,{font=regular,size=11,color=ink,align='left',after=8,keep=0,prefix='',inset=0}={}){
+  const indent=(prefix?font.widthOfTextAtSize(prefix+' ',size):0)+inset;
   const lines=wrapText(text,font,size,contentWidth-indent);
   const leading=size*1.5;
   room(Math.min(lines.length*leading+keep,pageHeight-topMargin-bottomMargin));
@@ -197,6 +199,30 @@ export async function createPdf(body,tableGrid){
  if(!documents.length)throw new Error('No document to export');
  pdf.setTitle(nodeText(documents[0].querySelector('h1')));
  pdf.setLanguage('ko-KR');
+ function renderNode(node){
+   if(node.matches('h1')){const titleHeight=wrapText(nodeText(node),bold,17,contentWidth).length*25.5;room(titleHeight+32);page.drawRectangle({x:margin-4,y:y-titleHeight-6,width:contentWidth+8,height:titleHeight+12,borderWidth:.5,borderColor:border,color:fill});paragraph(nodeText(node),{font:bold,size:17,color:blue,align:'center',after:24.5,keep:20});}
+   else if(node.matches('h3')){if(!node.matches('.doc-notice-heading'))y-=16.5;paragraph(nodeText(node),{font:bold,size:13,color:blue,after:node.matches('.doc-notice-heading')?1:8,keep:58});}
+   else if(node.matches('table'))table(node);
+   else if(node.matches('.doc-agency')){y-=16.5;paragraph(nodeText(node),{font:bold,size:15,align:'center'});}
+   else if(node.matches('.guardian-heading')){y-=16.5;paragraph(nodeText(node),{font:bold,align:'right'});}
+   else if(node.matches('.doc-intro'))paragraph(nodeText(node),{after:16.5});
+   else if(node.closest('.sign'))paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});
+   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11});
+   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',keep:node.nextElementSibling?.matches('.doc-marketing')?50:29});
+   else if(node.matches('.doc-choice')){
+    const [question,choices]=Array.from(node.children,nodeText);
+    room(17);
+    draw(' '+question,margin,y-11,regular,11,ink);
+    draw(choices,margin,y-11,bold,11,ink,contentWidth,'right');
+    y-=29;
+   }
+   else paragraph(nodeText(node));
+ }
+ function breaksWithin(nodes,start){
+  const saved={page,y};measuring=true;measuredBreaks=0;page=blankPage;y=start;
+  try{for(const node of nodes)renderNode(node);return measuredBreaks>0;}
+  finally{measuring=false;page=saved.page;y=saved.y;}
+ }
  for(const doc of documents){
   nextPage();let noticeStart=null;
   function finishNotice(){
@@ -214,23 +240,10 @@ export async function createPdf(body,tableGrid){
    if(noticeStart&&!isNotice)finishNotice();
    if(node.matches('.doc-notice-heading')){room(90);noticeStart={index:pdf.getPages().indexOf(page),top:y+6};}
 
-   if(node.matches('h1')){const titleHeight=wrapText(nodeText(node),bold,17,contentWidth).length*25.5;room(titleHeight+32);page.drawRectangle({x:margin-4,y:y-titleHeight-6,width:contentWidth+8,height:titleHeight+12,borderWidth:.5,borderColor:border,color:fill});paragraph(nodeText(node),{font:bold,size:17,color:blue,align:'center',after:24.5,keep:20});}
-   else if(node.matches('h3')){if(!node.matches('.doc-notice-heading'))y-=16.5;paragraph(nodeText(node),{font:bold,size:13,color:blue,after:node.matches('.doc-notice-heading')?1:8,keep:58});}
-   else if(node.matches('table'))table(node);
-   else if(node.matches('.doc-agency')){y-=16.5;paragraph(nodeText(node),{font:bold,size:15,align:'center'});}
-   else if(node.matches('.guardian-heading')){y-=16.5;paragraph(nodeText(node),{font:bold,align:'right'});}
-   else if(node.matches('.doc-intro'))paragraph(nodeText(node),{after:16.5});
-   else if(node.closest('.sign'))paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});
-   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue});
-   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',keep:node.nextElementSibling?.matches('.doc-marketing')?50:29});
-   else if(node.matches('.doc-choice')){
-    const [question,choices]=Array.from(node.children,nodeText);
-    room(17);
-    draw(' '+question,margin,y-11,regular,11,ink);
-    draw(choices,margin,y-11,bold,11,ink,contentWidth,'right');
-    y-=29;
-   }
-   else paragraph(nodeText(node));
+   // A consent category (heading, table, notes, choices) starts on a new page when it does not fit the rest of this one.
+   const category=node.matches('h3')&&node.closest('.doc-category');
+   if(category&&!isNotice){const parts=[...category.querySelectorAll('h3,table,p')];if(breaksWithin(parts,y)&&!breaksWithin(parts,pageHeight-topMargin))nextPage();}
+   renderNode(node);
   }
  }
  const pages=pdf.getPages();

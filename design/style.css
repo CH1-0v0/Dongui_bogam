@@ -759,3 +759,17 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .consent-required-panel>summary{cursor:pointer;font-weight:700;font-size:17px}
 .consent-required-panel>summary .muted{font-weight:400;font-size:14px}
 .consent-required-panel[open]>summary{margin-bottom:8px}
+.doc-marketing{padding-left:1em}
+.consent-required-heading{margin:12px 0 2px;font-size:13px;font-weight:700;color:var(--blue)}
+/* Step 2: kind boxes; general and sensitive split into required/optional where the type has that choice. */
+.classification-section .class-grid.class-grid-choice{grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr);gap:10px}
+.classification-section .class-grid.class-grid-flat{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.class-box{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0;display:flex;flex-direction:column}
+.class-box-title{font-size:15px;margin:0 0 8px}
+.class-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1}
+.class-single{display:grid;flex:1}
+.class-box .class-card{min-height:120px}
+@media(max-width:820px){.classification-section .class-grid.class-grid-choice,.classification-section .class-grid.class-grid-flat{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.class-pair{grid-template-columns:minmax(0,1fr)}}
+.class-solo{padding:0;border:0}
+.class-solo>.class-card{flex:1;min-height:150px}
