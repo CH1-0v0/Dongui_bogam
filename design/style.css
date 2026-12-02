@@ -790,6 +790,15 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .consent-required-panel .consent-required-row{padding-top:0;min-height:0}
 .consent-required-panel .consent-required-row .required-switch{min-height:34px}
 .consent-required-panel .consent-required-list{gap:0}
-/* Consent line sits close under its refusal note, with ☞ indented like the note text. */
+/* Consent line (▷) sits close under its refusal note with a one-space indent. */
 .doc .doc-note{margin-bottom:2px}
-.doc .doc-choice{margin-top:0;padding-inline-start:1.35em}
+.doc .doc-choice{margin-top:0;padding-inline-start:.3em}
+/* Step 4: refusal table inputs match the other inputs; the refusal panel folds. */
+.refusal-row textarea{font-size:14px;padding:9px 11px;line-height:1.65}
+.refusal-panel>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.refusal-panel>summary::-webkit-details-marker{display:none}
+.refusal-panel>summary::before{content:'▾';font-size:15px;color:var(--muted)}
+.refusal-panel:not([open])>summary::before{content:'▸'}
+.refusal-panel>summary h2{margin:0}
+/* Step 4 required panel: item names line up with the heading text. */
+.consent-required-panel .consent-required-row{padding-left:14px}

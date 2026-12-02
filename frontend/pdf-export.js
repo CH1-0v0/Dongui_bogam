@@ -213,8 +213,7 @@ export async function createPdf(body,tableGrid){
    else if(node.matches('.doc-choice')){
     const [question,choices]=Array.from(node.children,nodeText);
     room(17);
-    // ☞ is indented under the note text; the 동의/미동의 boxes stay at the right edge.
-    draw(question,margin+16,y-11,regular,11,ink);
+    draw(' '+question,margin,y-11,regular,11,ink);
     draw(choices,margin,y-11,bold,11,ink,contentWidth,'right');
     y-=29;
    }

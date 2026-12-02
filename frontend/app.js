@@ -717,7 +717,7 @@ function categoryTable(rows,editable){
   const text=editableText({purpose:'이용 목적',period:'보유 및 이용기간',recipient:'제공받는 자'}[key],keys[0],row.g[key],editable);
   return `<td data-merge-keys="${safe(JSON.stringify(keys))}"${end-index>1?` rowspan="${end-index}"`:''}>${important?importantText(text):text}</td>`;
  };
- return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">☞ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
+ return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">▷ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
 }
 function noticeIntroduction(rows){
  const citationsByAction=new Map();
@@ -844,7 +844,7 @@ function ensureOutputDefaults(){
 }
 // Step 4 lets people switch consent items between required and optional without going back to step 1.
 // Items processed under a legal basis are not listed: they need no consent, so required/optional does not apply.
-let consentRequiredOpen=false;
+let consentRequiredOpen=false,refusalPanelOpen=true;
 function consentRequiredPanel(){
  // Grouped by processing type and kind so the same item name (e.g. 성명) is never ambiguous.
  const rows=entries().filter(e=>hasRequiredChoice(e.key)&&['general','sensitive'].includes(lawClassification(e.i))&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
@@ -855,7 +855,7 @@ function consentRequiredPanel(){
  return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">필수·선택을 정하는 동의 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p>${blocks.join('')}</details>`;
 }
 // Remember whether the panel is open, since each switch change redraws the step.
-document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;},true);
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;if(e.target.matches?.('[data-refusal-panel]'))refusalPanelOpen=e.target.open;},true);
 // General and sensitive collection consents get one block with a 필수/선택 row each, shown only for the rows in this document.
 function refusalFields(rows){
  const input=s=>`<textarea data-path="refusals.${s.k.replaceAll('.',':')}" placeholder="해당하는 불이익 또는 안내 내용을 입력하세요." required aria-label="${safe(sectionTitle(s))} 동의 거부 시 불이익">${safe(state.refusals[s.k])}</textarea>`;
@@ -874,7 +874,7 @@ function output(){
  const docs=documentHTML(documentEditing);
  return `<div class="output-layout"><div class="stack output-settings"><section class="panel stack output-setting"><h2 id="agency-heading">기관명${requiredMark}</h2><div class="field"><input data-path="agency" aria-labelledby="agency-heading" value="${safe(state.agency)}" required></div></section>${state.autoDraft?assistantDraftFields():''}
  ${hasConsent()?`<fieldset class="panel child-choice"><legend>만 14세 미만 아동 대상 여부${requiredMark}</legend><p class="muted">아동 대상이면 동의서에 법정대리인 동의·서명란을 추가합니다.</p><div class="actions"><label class="check"><input type="radio" name="child" required data-child value="yes" ${state.child?'checked':''}> 대상</label><label class="check"><input type="radio" name="child" required data-child value="no" ${state.child===false?'checked':''}> 대상 아님</label></div></fieldset>`:''}
- <section class="panel stack"><h2>동의 거부 시 불이익</h2>${rows.length?'<p class="muted">동의를 거부하거나 정보를 제공하지 않았을 때의 영향을 적어 주세요.</p>':''}${rows.length?refusalFields(rows):'<p class="not-applicable">동의를 받아 개인정보를 수집하지 않기 때문에 해당사항 없습니다.</p>'}</section>
+ <details class="panel stack refusal-panel" data-refusal-panel ${refusalPanelOpen?'open':''}><summary><h2>동의 거부 시 불이익</h2></summary>${rows.length?'<p class="muted">동의를 거부하거나 정보를 제공하지 않았을 때의 영향을 적어 주세요.</p>':''}${rows.length?refusalFields(rows):'<p class="not-applicable">동의를 받아 개인정보를 수집하지 않기 때문에 해당사항 없습니다.</p>'}</details>
  ${consentRequiredPanel()}
 </div>
  <section class="panel preview-panel"><div class="panelhead"><h2>문서 미리보기</h2><div class="preview-edit-actions"><button data-toggle-document-edit aria-pressed="${documentEditing}">${documentEditing?'저장하기':'내용 직접 수정하기'}</button><button class="primary" data-finish ${docs?'':'disabled'}>완성하기</button></div></div><p class="notice" id="output-status" role="status"></p>${previewMarkup(docs||'<p>문서에 표시할 항목이 없습니다.</p>',documentEditing)}</section></div>`;
@@ -964,6 +964,11 @@ function refreshPreview(){
 function render(){
  for(const g of Object.values(state.groups)){g.items.forEach(enforceRequired);sortRequired(g);}
  const before=new Map([...document.querySelectorAll('[data-item-row]')].map(n=>[n.dataset.itemRow,n.getBoundingClientRect()]));
+ // Rows live in containers (a processing type, and in step 2 a column). Only containers whose items changed animate,
+ // so a column growing taller does not set rows in other sections moving.
+ const rowContainer=n=>(n.dataset.itemGroup||'')+'|'+(n.closest('[data-drop-category]')?.dataset.dropCategory||'');
+ const containerOrder=()=>{const m=new Map();for(const n of document.querySelectorAll('[data-item-row]')){const k=rowContainer(n);m.set(k,(m.get(k)||'')+n.dataset.itemRow+',');}return m;};
+ const orderBefore=containerOrder();
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
  document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
@@ -976,7 +981,8 @@ function render(){
  if(step===1&&basicsChecked)showBasicsIssues();
  if(step===3)warmPdfPreview();
  if(step===4)scheduleA4Preview();
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const node of document.querySelectorAll('[data-item-row]')){const old=before.get(node.dataset.itemRow);if(!old)continue;const now=node.getBoundingClientRect(),x=old.left-now.left,y=old.top-now.top;if(Math.abs(x)+Math.abs(y)>1)node.animate([{transform:`translate(${x}px,${y}px)`,backgroundColor:'var(--wash)'},{transform:'translate(0,0)',backgroundColor:'transparent'}],{duration:320,easing:'cubic-bezier(.2,.7,.2,1)'});}
+ const orderAfter=containerOrder(),changed=new Set([...orderAfter.keys()].filter(k=>orderBefore.get(k)!==orderAfter.get(k)));
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const node of document.querySelectorAll('[data-item-row]')){const old=before.get(node.dataset.itemRow);if(!old||!changed.has(rowContainer(node)))continue;const now=node.getBoundingClientRect(),x=old.left-now.left,y=old.top-now.top;if(Math.abs(x)+Math.abs(y)>1)node.animate([{transform:`translate(${x}px,${y}px)`,backgroundColor:'var(--wash)'},{transform:'translate(0,0)',backgroundColor:'transparent'}],{duration:320,easing:'cubic-bezier(.2,.7,.2,1)'});}
 }
 
 function contextualRisk({g,i}){
