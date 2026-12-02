@@ -252,8 +252,8 @@ function classify(){
   const items=entries().filter(e=>e.key===key&&stepClass(e)===category);
   return `<section class="class-card" data-drop-group="${key}" data-drop-category="${category}"><h3>${title} <span class="pill">${items.length}</span></h3>${items.map(({i})=>`<div class="class-item" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}<b>${safe(i.name)}</b><select class="native-item-choice" tabindex="-1" aria-hidden="true" aria-label="${safe(i.name)} 분류" data-kind="${i.id}">${stepClasses(key).map(c=>`<option value="${c}" ${c===stepClass({i,key})?'selected':''} ${canChangeClassification(i,c)?'':'disabled'}>${categoryNames[c]}</option>`).join('')}</select><button class="danger" data-delete="${i.id}" aria-label="${safe(i.name)} 삭제">삭제</button></div>`).join('')}${!items.length?`<p class="empty-class">${category==='unique'?'고유식별정보는 다른 분류로 이동할 수 없습니다.':'항목을 여기로 이동'}</p>`:''}</section>`;
  };
- // A kind without a required/optional split is a single card that carries its own title.
- const solo=(key,category)=>`<div class="class-box class-solo">${card(key,category,categoryNames[category])}</div>`;
+ // Every kind has the same outer heading; unsplit kinds use a single item lane.
+ const solo=(key,category)=>box(categoryNames[category],card(key,category,'항목'));
  const box=(title,body,pair=false)=>`<div class="class-box ${pair?'class-box-pair':''}"><h3 class="class-box-title">${title}</h3><div class="${pair?'class-pair':'class-single'}">${body}</div></div>`;
  return '<p class="muted">일반 개인정보와 민감정보는 각각 필수·선택 사이에서 이동할 수 있습니다. 미리 정해진 민감정보·고유식별정보는 해당 영역 안에서만 이동할 수 있으며, 직접 입력 항목은 분류를 검토해 주세요.</p>'+Object.entries(state.groups).map(([key,g])=>`<section class="panel classification-section" data-class-group="${key}"><h2>${key==='collect'?'개인정보':groupNames[key]}</h2>${g.enabled?`<div class="class-grid ${hasRequiredChoice(key)?'class-grid-choice':'class-grid-flat'}">${hasRequiredChoice(key)
   ?box('일반 개인정보',card(key,'required','필수')+card(key,'optional','선택'),true)+box('민감정보',card(key,'sensitiveRequired','필수')+card(key,'sensitiveOptional','선택'),true)+solo(key,'unique')

@@ -22,6 +22,17 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3008';
  const manualRow=page.locator('.item-row').filter({has:page.locator('[data-name]')});await manualRow.locator('[data-item-menu]').click();const popup=page.locator('.item-options:not([hidden])');const box=await popup.boundingBox();assert.ok(box.y>=0&&box.y+box.height<=844);await page.keyboard.press('Escape');
  await page.screenshot({path:'.test-output/entry-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:1000});
  await page.locator('[data-next]').click();await page.locator('.classification-section').first().waitFor();assert.equal(await page.locator('.classification-section').count(),4);assert.equal(await page.locator('.class-item small,.class-item .required-switch,.tabs').count(),0);
+ // Desktop keeps all five lanes in one row with rounded kind containers and black headings.
+ for(const width of [1280,1024]){
+  await page.setViewportSize({width,height:1000});
+  const lanes=await page.locator('[data-class-group=collect] .class-card').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().top));assert.equal(new Set(lanes).size,1);
+  const boxes=await page.locator('[data-class-group=collect] .class-box').evaluateAll(ns=>ns.map(n=>({radius:getComputedStyle(n).borderRadius,overflow:getComputedStyle(n).overflow})));
+  assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b.radius==='12px'&&b.overflow==='hidden'));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ }
+ await page.setViewportSize({width:1280,height:1000});
+ const headingStyle=await page.locator('.class-box-title').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));assert.deepEqual(headingStyle,{bg:'rgb(23, 23, 23)',color:'rgb(255, 255, 255)'});
+ const deleteStyle=await page.locator('.class-item .danger').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color,height:n.getBoundingClientRect().height}));assert.equal(deleteStyle.bg,'rgb(255, 255, 255)');assert.equal(deleteStyle.color,'rgb(200, 33, 57)');assert.ok(deleteStyle.height>=44);
  const item=page.locator('[data-class-group=collect] .class-item').filter({hasText:'상담메모'});
  await item.locator('[data-drag-item]').dragTo(page.locator('[data-drop-group=collect][data-drop-category=optional]'));
  assert.equal(await page.locator('[data-drop-group=collect][data-drop-category=optional] .class-item').filter({hasText:'상담메모'}).count(),1);
@@ -33,7 +44,9 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3008';
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from.x+from.width/2,y:from.y+from.height/2}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to.x+to.width/2,y:to.y+12}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  assert.equal(await page.locator('[data-drop-group=collect][data-drop-category=optional] .class-item').filter({hasText:'상담메모'}).count(),1);await cdp.detach();
- await page.screenshot({path:'.test-output/all-classification-groups.png',fullPage:true});console.log('PASS bounded picker, single-line custom input, boundary sorting and same-group pointer/keyboard drag');
+ await page.locator('[data-class-group=collect]').screenshot({path:'.test-output/classification-black-headers.png'});
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.setViewportSize({width:1280,height:1000});
+ await page.screenshot({path:'.test-output/all-classification-groups.png',fullPage:true});await item.locator('[data-delete]').click();assert.equal(await page.locator('.class-item').filter({hasText:'상담메모'}).count(),0);console.log('PASS bounded picker, single-line custom input, boundary sorting and same-group pointer/keyboard drag');
  await page.locator('[data-next]').click();await page.locator('.law-search-panel').waitFor();await page.locator('[data-next]').click();assert.match(await page.locator('.doc-category[data-document-category^="provide"] h3').innerText(),/목적 외 제3자 제공/);
  await start();await page.locator('[data-bulk-required=collect][value=required]').click();await page.locator('[data-next]').click();await page.locator('[data-next]').click();
  const proof=()=>{const r=rules.contract,pipa={law:'개인정보 보호법',article:r.article,paragraph:r.paragraph,clause:r.clause,cite:r.pipa,excerpt:'테스트 근거'};return {...pipa,pipa,pipaVerified:true,verified:true,supportVerified:true};};
