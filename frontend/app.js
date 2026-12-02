@@ -2,7 +2,7 @@ const app = document.querySelector('#app');
 const labels = ['기본 내용 작성','항목 분류 검토','법적 근거 탐색','문서 작성 및 미리보기'];
 const descriptions = ['이용 목적, 보유기간과 개인정보 항목을 입력합니다.','개인정보 항목의 분류와 필수 여부를 확인합니다.','업무에 적용할 처리 근거를 찾아 확인합니다.','기관명을 입력하고 동의서 초안을 검토해 A4 문서로 출력합니다.'];
 const groupNames = { collect:'개인정보 수집·이용', extra:'목적 외 이용', provide:'제3자 제공', marketing:'마케팅' };
-const categoryNames = { required:'일반 개인정보 (필수)', optional:'일반 개인정보 (선택)', general:'일반 개인정보', sensitive:'민감정보', unique:'고유식별정보' };
+const categoryNames = { required:'일반 개인정보 (필수)', optional:'일반 개인정보 (선택)', general:'일반 개인정보', sensitive:'민감정보', sensitiveRequired:'민감정보 (필수)', sensitiveOptional:'민감정보 (선택)', unique:'고유식별정보' };
 const group = enabled => ({enabled,purpose:'',period:'',optionalPurpose:'',optionalPeriod:'',recipient:'',outside:false,items:[]});
 const newDraft = () => ({agency:'',groups:{collect:group(true),extra:group(false),provide:group(false),marketing:group(false)},refusals:{},title:'',child:null,edits:{},search:false,groundDraft:null,grounds:[],intro:''});
 let state = newDraft();
@@ -201,7 +201,8 @@ function home(){
   </section>
  `;
 }
-const canSetRequired = key => Object.hasOwn(groupNames,key)&&key!=='marketing';
+// Third-party provision and marketing have no required/optional choice.
+const canSetRequired = key => Object.hasOwn(groupNames,key)&&hasRequiredChoice(key);
 const itemPresetGroups = [
  ['일반 개인정보', ['성명','휴대전화번호','전화번호','생년월일','이메일 주소','성별','주소','부서명','소속 기관명','업무용 연락처','은행명','계좌번호','예금주명']],
  ['민감정보', ['건강정보','범죄경력']],
@@ -209,12 +210,15 @@ const itemPresetGroups = [
 ];
 const itemPresetNames = new Set(itemPresetGroups.flatMap(([,names])=>names));
 function presetKind(item){const name=standardItemName(item.name);const index=itemPresetGroups.findIndex(([,names])=>names.includes(name));return ['general','sensitive','unique'][index]||'';}
-function enforceRequired(item){if(rnn(item.name))item.required=true;else if(state.groups.marketing.items.includes(item))item.required=false;return item;}
+// Unique identifiers (resident numbers included) are always required.
+function enforceRequired(item){if(rnn(item.name)||kind(item)==='unique')item.required=true;else if(state.groups.marketing.items.includes(item))item.required=false;return item;}
 function syncRequiredControl(item){
  enforceRequired(item);const control=document.querySelector(`[data-required="${item.id}"]`),holder=document.querySelector(`[data-item-row="${item.id}"] .item-controls`);
- if(state.groups.marketing.items.includes(item)&&!rnn(item.name)){if(control)control.closest('.required-switch').outerHTML='<span class="pill">선택</span>';return;}
+ // Unique identifiers are always required and show no switch.
+ if(kind(item)==='unique'){control?.closest('.required-switch')?.remove();return;}
+ if(state.groups.marketing.items.includes(item)){if(control)control.closest('.required-switch').outerHTML='<span class="pill">선택</span>';return;}
  if(control)control.closest('.required-switch').outerHTML=requiredSwitch(item,'항목');
- else if(holder&&rnn(item.name)){holder.querySelector('.pill')?.remove();holder.insertAdjacentHTML('afterbegin',requiredSwitch(item,'항목'));}
+ else if(holder&&canSetRequired(groupKeyOf(item))){holder.querySelector('.pill')?.remove();holder.insertAdjacentHTML('afterbegin',requiredSwitch(item,'항목'));}
 }
 
 const isManualItemName = item => item.manualName || Boolean(item.name && !itemPresetNames.has(item.name));
@@ -228,38 +232,53 @@ function basics(){
  return Object.entries(state.groups).map(([key,g])=>{
   const title=key==='provide'?'제공받는 자의 ':'';
   const hasRequiredControls=canSetRequired(key);
-  return `<section class="panel"><div class="panelhead"><h2>${groupNames[key]}</h2>${checkbox(groupNames[key]+' 사용',`data-enable="${key}"`,g.enabled)}</div>${g.enabled?`<div class="pair">${key==='provide'?field('제공받는 자','groups.provide.recipient',g.recipient,'기관 또는 법인명',false,true)+checkbox('수집 목적 외 제공','data-outside',g.outside):''}${field(title+'이용 목적',`groups.${key}.purpose`,g.purpose,'예: 프로그램 신청 관리',false,true)}${field(title+'보유 및 이용 기간',`groups.${key}.period`,g.period,'예: 사업 종료 후 1년',false,true)}</div>${key==='collect'?`<fieldset class="optional-details"><legend>선택 항목의 이용 조건</legend><div class="pair">${field('선택 항목 이용 목적','groups.collect.optionalPurpose',g.optionalPurpose,'필수항목과 같으면 공백')}${field('선택 항목 보유 및 이용 기간','groups.collect.optionalPeriod',g.optionalPeriod,'필수항목과 같으면 공백')}</div></fieldset>`:''}<div class="actions bulk-required"><strong>항목명</strong>${hasRequiredControls?`<button data-bulk-required="${key}" value="required" ${g.items.length?'':'disabled'}>모두 필수</button><button data-bulk-required="${key}" value="optional" ${g.items.length?'':'disabled'}>모두 선택</button>`:''}</div><div class="item-list">${g.items.map((i,n)=>`<div class="item-row" data-personal-kind="${kind(i)}" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}${itemNameControl(i,n)}<div class="item-controls">${hasRequiredControls||rnn(i.name)?requiredSwitch(i,'항목 '+(n+1)):key==='marketing'?'<span class="pill">선택</span>':''}<button class="danger" data-delete="${i.id}" aria-label="항목 ${n+1} 삭제">삭제</button></div><div class="notice item-hint" id="hint-${i.id}">${itemNameHelp(i)}</div></div>`).join('')}</div><div class="actions item-add-actions">${key==='collect'?'<p class="muted">필요한 항목명만 추가하세요. 실제 이름이나 전화번호는 입력하지 마세요.</p>':''}<button data-add="${key}">＋ 항목 추가</button></div>`:'<p class="muted">필요한 처리 유형만 선택하세요.</p>'}</section>`;
+  return `<section class="panel"><div class="panelhead"><h2>${groupNames[key]}</h2>${checkbox(groupNames[key]+' 사용',`data-enable="${key}"`,g.enabled)}</div>${g.enabled?`<div class="pair">${key==='provide'?field('제공받는 자','groups.provide.recipient',g.recipient,'기관 또는 법인명',false,true)+checkbox('수집 목적 외 제공','data-outside',g.outside):''}${field(title+'이용 목적',`groups.${key}.purpose`,g.purpose,'예: 프로그램 신청 관리',false,true)}${field(title+'보유 및 이용 기간',`groups.${key}.period`,g.period,'예: 사업 종료 후 1년',false,true)}</div>${key==='collect'?`<fieldset class="optional-details"><legend>선택 항목의 이용 조건</legend><div class="pair">${field('선택 항목 이용 목적','groups.collect.optionalPurpose',g.optionalPurpose,'필수항목과 같으면 공백')}${field('선택 항목 보유 및 이용 기간','groups.collect.optionalPeriod',g.optionalPeriod,'필수항목과 같으면 공백')}</div></fieldset>`:''}<div class="actions bulk-required"><strong>항목명</strong>${hasRequiredControls?`<button data-bulk-required="${key}" value="required" ${g.items.length?'':'disabled'}>모두 필수</button><button data-bulk-required="${key}" value="optional" ${g.items.length?'':'disabled'}>모두 선택</button>`:''}</div><div class="item-list">${g.items.map((i,n)=>`<div class="item-row" data-personal-kind="${kind(i)}" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}${itemNameControl(i,n)}<div class="item-controls">${kind(i)==='unique'?'':hasRequiredControls?requiredSwitch(i,'항목 '+(n+1)):key==='marketing'?'<span class="pill">선택</span>':''}<button class="danger" data-delete="${i.id}" aria-label="항목 ${n+1} 삭제">삭제</button></div><div class="notice item-hint" id="hint-${i.id}">${itemNameHelp(i)}</div></div>`).join('')}</div><div class="actions item-add-actions">${key==='collect'?'<p class="muted">필요한 항목명만 추가하세요. 실제 이름이나 전화번호는 입력하지 마세요.</p>':''}<button data-add="${key}">＋ 항목 추가</button></div>`:'<p class="muted">필요한 처리 유형만 선택하세요.</p>'}</section>`;
  }).join('')+`<p class="muted">민감정보일 가능성이 높은 항목은 다음 단계에서 우선 민감정보로 분류합니다.</p><p id="sensitivity-status" class="notice" role="status"></p>`;
 }
-const requiredSwitch = (item,label) => `<label class="required-switch"><input type="checkbox" role="switch" aria-label="${safe(label)} 필수 여부" data-required="${item.id}" ${item.required||rnn(item.name)?'checked':''} ${rnn(item.name)?'disabled title="주민등록번호는 필수로 고정됩니다"':''}><span class="required-track" aria-hidden="true"></span><span aria-hidden="true">${rnn(item.name)?'필수 고정':item.required?'필수':'선택'}</span></label>`;
+const requiredSwitch = (item,label) => {const fixed=rnn(item.name)||kind(item)==='unique';return `<label class="required-switch"><input type="checkbox" role="switch" aria-label="${safe(label)} 필수 여부" data-required="${item.id}" ${item.required||fixed?'checked':''} ${fixed?'disabled title="고유식별정보는 필수로 고정됩니다"':''}><span class="required-track" aria-hidden="true"></span><span aria-hidden="true">${fixed?'필수 고정':item.required?'필수':'선택'}</span></label>`;};
 const classificationGroups=['required','optional','sensitive','unique'];
+// Only collection and use beyond the purpose ask for required/optional consent; provision and marketing do not.
+const hasRequiredChoice=key=>['collect','extra'].includes(key);
+const groupKeyOf=item=>Object.keys(state.groups).find(k=>state.groups[k].items.includes(item));
+const stepClasses=key=>hasRequiredChoice(key)?['required','optional','sensitiveRequired','sensitiveOptional','unique']:['general','sensitive','unique'];
+const classKind=category=>category.startsWith('sensitive')?'sensitive':category==='unique'?'unique':'general';
+// Step 2 column of an item: kind, split by required/optional where the processing type has that choice.
+const stepClass=({i,key})=>{key??=groupKeyOf(i);const k=kind(i);if(k==='unique')return 'unique';if(!hasRequiredChoice(key))return k;return k==='sensitive'?(i.required?'sensitiveRequired':'sensitiveOptional'):(i.required?'required':'optional');};
 const entryClass=({i})=>kind(i)!=='general'?kind(i):i.required?'required':'optional';
 function classify(){
- return '<p class="muted">일반 개인정보는 필수·선택 사이에서 이동할 수 있습니다. 미리 정해진 민감정보·고유식별정보는 해당 영역 안에서만 이동할 수 있으며, 직접 입력 항목은 분류를 검토해 주세요.</p>'+Object.entries(state.groups).map(([key,g])=>`<section class="panel classification-section" data-class-group="${key}"><h2>${key==='collect'?'개인정보':groupNames[key]}</h2>${g.enabled?`<div class="class-grid">${classificationGroups.map(category=>{
- const items=entries().filter(e=>e.key===key&&entryClass(e)===category);
- return `<section class="class-card ${key==='marketing'&&category==='required'?'class-disabled':''}" data-drop-group="${key}" data-drop-category="${category}" ${key==='marketing'&&category==='required'?'aria-disabled="true"':''}><h3>${categoryNames[category]} <span class="pill">${items.length}</span></h3>${items.map(({i})=>`<div class="class-item" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}<b>${safe(i.name)}</b><select class="native-item-choice" tabindex="-1" aria-hidden="true" aria-label="${safe(i.name)} 분류" data-kind="${i.id}">${classificationGroups.map(c=>`<option value="${c}" ${c===entryClass({i})?'selected':''} ${canChangeClassification(i,c)?'':'disabled'}>${categoryNames[c]}</option>`).join('')}</select><button class="danger" data-delete="${i.id}" aria-label="${safe(i.name)} 삭제">삭제</button></div>`).join('')}${!items.length?`<p class="empty-class">${key==='marketing'&&category==='required'?'마케팅은 선택사항입니다.':category==='unique'?'고유식별정보는 다른 분류로 이동할 수 없습니다.':'항목을 여기로 이동'}</p>`:''}</section>`;
- }).join('')}</div>`:'<p class="muted">사용하지 않는 처리 유형입니다.</p>'}</section>`).join('');
+ const card=(key,category,title)=>{
+  const items=entries().filter(e=>e.key===key&&stepClass(e)===category);
+  return `<section class="class-card" data-drop-group="${key}" data-drop-category="${category}"><h3>${title} <span class="pill">${items.length}</span></h3>${items.map(({i})=>`<div class="class-item" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}<b>${safe(i.name)}</b><select class="native-item-choice" tabindex="-1" aria-hidden="true" aria-label="${safe(i.name)} 분류" data-kind="${i.id}">${stepClasses(key).map(c=>`<option value="${c}" ${c===stepClass({i,key})?'selected':''} ${canChangeClassification(i,c)?'':'disabled'}>${categoryNames[c]}</option>`).join('')}</select><button class="danger" data-delete="${i.id}" aria-label="${safe(i.name)} 삭제">삭제</button></div>`).join('')}${!items.length?`<p class="empty-class">${category==='unique'?'고유식별정보는 다른 분류로 이동할 수 없습니다.':'항목을 여기로 이동'}</p>`:''}</section>`;
+ };
+ // A kind without a required/optional split is a single card that carries its own title.
+ const solo=(key,category)=>`<div class="class-box class-solo">${card(key,category,categoryNames[category])}</div>`;
+ const box=(title,body,pair=false)=>`<div class="class-box ${pair?'class-box-pair':''}"><h3 class="class-box-title">${title}</h3><div class="${pair?'class-pair':'class-single'}">${body}</div></div>`;
+ return '<p class="muted">일반 개인정보와 민감정보는 각각 필수·선택 사이에서 이동할 수 있습니다. 미리 정해진 민감정보·고유식별정보는 해당 영역 안에서만 이동할 수 있으며, 직접 입력 항목은 분류를 검토해 주세요.</p>'+Object.entries(state.groups).map(([key,g])=>`<section class="panel classification-section" data-class-group="${key}"><h2>${key==='collect'?'개인정보':groupNames[key]}</h2>${g.enabled?`<div class="class-grid ${hasRequiredChoice(key)?'class-grid-choice':'class-grid-flat'}">${hasRequiredChoice(key)
+  ?box('일반 개인정보',card(key,'required','필수')+card(key,'optional','선택'),true)+box('민감정보',card(key,'sensitiveRequired','필수')+card(key,'sensitiveOptional','선택'),true)+solo(key,'unique')
+  :solo(key,'general')+solo(key,'sensitive')+solo(key,'unique')}</div>`:'<p class="muted">사용하지 않는 처리 유형입니다.</p>'}</section>`).join('');
 }
 function sortRequired(g){g.items=[...g.items.filter(i=>i.required),...g.items.filter(i=>!i.required)];}
 function changeRequired(item,value){
- if(rnn(item.name))value=true;
+ if(rnn(item.name)||kind(item)==='unique')value=true;
  if(!rnn(item.name)&&state.groups.marketing.items.includes(item)){item.required=false;return;}
  const g=Object.values(state.groups).find(g=>g.items.includes(item));g.items=g.items.filter(i=>i!==item);item.required=value;
  const required=g.items.filter(i=>i.required),optional=g.items.filter(i=>!i.required);
  if(value)required.push(item);else optional.unshift(item);g.items=[...required,...optional];
 }
 function canChangeClassification(item,category){
- const current=entryClass({i:item}),fixed=presetKind(item);
- if(!classificationGroups.includes(category))return false;
- if(fixed==='sensitive')return category==='sensitive';
- if(fixed==='general'&&!['required','optional'].includes(category))return false;
+ const key=groupKeyOf(item);if(!stepClasses(key).includes(category))return false;
+ const current=stepClass({i:item,key}),fixed=presetKind(item),target=classKind(category);
+ if(fixed==='sensitive')return target==='sensitive';
+ if(fixed==='general'&&target!=='general')return false;
  if(current==='unique'||category==='unique')return current===category;
- return !(state.groups.marketing.items.includes(item)&&category==='required');
+ return true;
 }
 function changeClassification(item,category){
  if(!canChangeClassification(item,category))return false;
- item.kind=['sensitive','unique'].includes(category)?category:'general';
- if(['required','optional'].includes(category))changeRequired(item,category==='required');
+ item.kind=classKind(category);
+ if(['required','sensitiveRequired'].includes(category))changeRequired(item,true);
+ else if(['optional','sensitiveOptional'].includes(category))changeRequired(item,false);
+ else if(category==='unique')changeRequired(item,true);
  invalidateItems([item]);return true;
 }
 const reference = 'https://www.law.go.kr/법령/개인정보보호법';
@@ -674,13 +693,17 @@ const defaultRefusal=s=>s.required==='선택'?'동의하지 않아도 불이익�
 // Earlier drafts stored the previous optional-consent default; treat it as the default too.
 const legacyOptionalRefusal='동의를 거부해도 불이익이 없습니다.';
 const isDefaultRefusal=(s,text)=>text===defaultRefusal(s)||s.required==='선택'&&text===legacyOptionalRefusal;
-// Optional consent always states the right to refuse: default "…거부할 수 있습니다. 동의하지 않아도 불이익이 없습니다.",
-// edited "…거부할 수 있습니다. 동의하지 않는 경우 (입력 내용)".
-const refusalPrefix = s => s.required==='선택'?(state.refusals[s.k]?.trim()&&!isDefaultRefusal(s,state.refusals[s.k].trim())?'동의를 거부할 수 있습니다. 동의하지 않는 경우 ':'동의를 거부할 수 있습니다. '):`${s.required==='공통'?'':'['+(s.required||'선택')+'] '}동의를 거부할 수 있습니다. 그러나 동의를 거부할 경우 `;
+// Optional consent: default "…거부할 권리가 있습니다. 동의하지 않아도 불이익이 없습니다.",
+// edited "…거부할 권리가 있습니다. 동의하지 않는 경우 (입력 내용)".
+// The refusal note opens with the right to refuse for this section, e.g. "[필수] 위와 같이 개인정보를 수집·이용하는데 동의를 거부할 권리가 있습니다."
+const refusalSubject = s => s.key==='collect'?(s.classification==='sensitive'?'민감정보를 수집·이용':['unique','rnn'].includes(s.classification)?'고유식별정보를 수집·이용':'개인정보를 수집·이용'):s.key==='extra'?'개인정보를 목적 외로 이용':s.key==='provide'?(s.g.outside?'개인정보를 목적 외로 제공':'개인정보를 제3자에게 제공'):'홍보 또는 마케팅 관련 개인정보를 수집·이용';
+// Required/optional tags only where the section has that choice; unique identifiers are always required and carry no tag.
+const refusalTag = s => s.key==='collect'&&['general','sensitive'].includes(s.classification)?'['+s.required+'] ':'';
+const refusalPrefix = s => {const right=`${refusalTag(s)}위와 같이 ${refusalSubject(s)}하는데 동의를 거부할 권리가 있습니다. `;if(s.required==='선택'){const saved=state.refusals[s.k]?.trim();return right+(saved&&!isDefaultRefusal(s,saved)?'동의하지 않는 경우 ':'');}return right+'그러나 동의를 거부할 경우 ';};
 const documentField = (label,path,value,editable,className='') => `<span class="doc-text ${className}" ${editable?`contenteditable="plaintext-only" role="textbox" aria-label="${safe(label)}" data-document-field="${path}"`:''}>${safe(value)}</span>`;
 const editableText = (label,key,value,editable) => `<span class="doc-text" ${editable?`contenteditable="plaintext-only" role="textbox" aria-label="${safe(label)}" data-edit="${key}"`:''}>${safe(state.edits[key]??value)}</span>`;
 const noticeBasisText=item=>[...new Set((item.bases||[]).filter(b=>LawBasis.rules[b.basisCode]?.effect!=='consent').map(b=>[...new Set([LawBasis.rules[b.basisCode]?.pipa,b.cite].filter(Boolean))].join(' · ')))].join(' / ');
-const documentCategory=s=>s.key==='extra'?'목적 외 이용':s.key==='provide'?(s.g.outside?'목적 외 제공':'제3자 제공'):s.key==='marketing'?'홍보 또는 마케팅 관련':s.classification==='general'?(s.required==='필수'?'일반 개인정보(필수)':'일반 개인정보(선택)'):s.classification==='rnn'?'고유식별정보(주민등록번호)':categoryNames[s.classification];
+const documentCategory=s=>s.key==='extra'?'목적 외 이용':s.key==='provide'?(s.g.outside?'목적 외 제공':'제3자 제공'):s.key==='marketing'?'홍보 또는 마케팅 관련 개인정보 수집·이용':s.classification==='general'?(s.required==='필수'?'일반 개인정보(필수)':'일반 개인정보(선택)'):s.classification==='sensitive'?(s.required==='필수'?'민감정보(필수)':'민감정보(선택)'):s.classification==='rnn'?'고유식별정보(주민등록번호)':categoryNames[s.classification];
 const importantText=text=>`<strong class="doc-important">${text}</strong>`;
 function categoryTable(rows,editable){
  const first=rows[0],provider=first.key==='provide';
@@ -692,7 +715,7 @@ function categoryTable(rows,editable){
   const text=editableText({purpose:'이용 목적',period:'보유 및 이용기간',recipient:'제공받는 자'}[key],keys[0],row.g[key],editable);
   return `<td data-merge-keys="${safe(JSON.stringify(keys))}"${end-index>1?` rowspan="${end-index}"`:''}>${important?importantText(text):text}</td>`;
  };
- return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">☞ ${safe(documentCategory(s))}${s.key==='collect'?'의 수집·이용':s.key==='marketing'?' 연락을 받는 것':''}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
+ return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">☞ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
 }
 function noticeIntroduction(rows){
  const citationsByAction=new Map();
@@ -821,10 +844,11 @@ function ensureOutputDefaults(){
 // Items processed under a legal basis are not listed: they need no consent, so required/optional does not apply.
 let consentRequiredOpen=false;
 function consentRequiredPanel(){
- // Sensitive and unique identifiers take their own separate consent, so required/optional does not apply to them.
- const rows=entries().filter(e=>e.key!=='marketing'&&lawClassification(e.i)==='general'&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
+ // Grouped by processing type and kind so the same item name (e.g. 성명) is never ambiguous.
+ const rows=entries().filter(e=>hasRequiredChoice(e.key)&&['general','sensitive'].includes(lawClassification(e.i))&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
  if(!rows.length)return '';
- return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">동의를 받는 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p><div class="consent-required-list">${rows.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,e.i.name)}</div>`).join('')}</div></details>`;
+ const blocks=[];for(const key of Object.keys(state.groups))for(const k of ['general','sensitive']){const list=rows.filter(e=>e.key===key&&lawClassification(e.i)===k);if(list.length)blocks.push(`<p class="consent-required-heading">${safe(groupNames[key])} › ${safe(categoryNames[k])}</p><div class="consent-required-list">${list.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,groupNames[key]+' '+categoryNames[k]+' '+e.i.name)}</div>`).join('')}</div>`);}
+ return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">필수·선택을 정하는 동의 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p>${blocks.join('')}</details>`;
 }
 // Remember whether the panel is open, since each switch change redraws the step.
 document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;},true);
@@ -870,7 +894,7 @@ function reviewDocument(){
   const scope=[...body.querySelectorAll('[data-consent-section]')].find(n=>n.dataset.consentSection===s.k);
   const items=[...body.querySelectorAll('[data-consent-items]')].find(n=>n.dataset.consentItems===s.k);
   const choice=scope?.querySelector('.doc-choice')?.textContent||'';
-  const checks=[['수집·이용 목적',Boolean(sharedValue(s.k+'.purpose'))],['개인정보 항목',Boolean(items?.textContent.trim())],['보유·이용기간',Boolean(sharedValue(s.k+'.period'))],['동의 거부권',/동의.*거부할 수 있습니다/.test(scope?.querySelector('.doc-note')?.textContent||'')],['거부 시 불이익 또는 불이익 없음 안내',Boolean(scope?.querySelector('.doc-refusal-text')?.textContent.trim())]];
+  const checks=[['수집·이용 목적',Boolean(sharedValue(s.k+'.purpose'))],['개인정보 항목',Boolean(items?.textContent.trim())],['보유·이용기간',Boolean(sharedValue(s.k+'.period'))],['동의 거부권',/동의를 거부할 (?:수|권리가) 있습니다/.test(scope?.querySelector('.doc-note')?.textContent||'')],['거부 시 불이익 또는 불이익 없음 안내',Boolean(scope?.querySelector('.doc-refusal-text')?.textContent.trim())]];
   if(s.key==='provide')checks.unshift(['제공받는 자',Boolean(sharedValue(s.k+'.recipient'))]);
   if(s.key==='provide')checks[checks.findIndex(c=>c[0]==='수집·이용 목적')][0]='제공받는 자의 이용 목적';
   checks.push(['독립된 동의·미동의 선택란',choice.includes('□ 동의')&&choice.includes('□ 미동의')]);
@@ -1326,7 +1350,7 @@ function moveItemDrop(context,target,after=false){
  if(!validItemDrop(context,target))return false;
  const g=state.groups[context.group],item=g.items.find(i=>i.id===context.id);if(!item)return false;
  const category=target.closest('[data-drop-category]')?.dataset.dropCategory;
- if(step===2&&category&&entryClass({i:item})!==category&&!changeClassification(item,category))return false;
+ if(step===2&&category&&stepClass({i:item})!==category&&!changeClassification(item,category))return false;
  const targetItem=g.items.find(i=>i.id===target.dataset.itemRow);
  if(targetItem&&targetItem!==item){
   if(step===1&&Boolean(item.required)!==Boolean(targetItem.required))return false;
@@ -1346,8 +1370,8 @@ document.addEventListener('keydown',e=>{
  const grip=e.target.closest('[data-drag-item]');
  if(grip&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
   e.preventDefault();const group=grip.dataset.dragGroup,g=state.groups[group],item=getItem(grip.dataset.dragItem);
-  if(step===2&&['ArrowLeft','ArrowRight'].includes(e.key)){const allowed=classificationGroups.filter(c=>canChangeClassification(item,c));const next=allowed[(allowed.indexOf(entryClass({i:item}))+(e.key==='ArrowRight'?1:allowed.length-1))%allowed.length];changeClassification(item,next);render();document.querySelector(`[data-drag-item="${item.id}"]`)?.focus();}
-  else if(['ArrowUp','ArrowDown'].includes(e.key)){const peers=g.items.filter(i=>step===2?entryClass({i})===entryClass({i:item}):Boolean(i.required)===Boolean(item.required));const index=peers.indexOf(item)+(e.key==='ArrowDown'?1:-1),target=peers[index];if(target)moveItemDrop({id:item.id,group},document.querySelector(`[data-item-row="${target.id}"]`),e.key==='ArrowDown');}
+  if(step===2&&['ArrowLeft','ArrowRight'].includes(e.key)){const allowed=stepClasses(group).filter(c=>canChangeClassification(item,c));const next=allowed[(allowed.indexOf(stepClass({i:item}))+(e.key==='ArrowRight'?1:allowed.length-1))%allowed.length];changeClassification(item,next);render();document.querySelector(`[data-drag-item="${item.id}"]`)?.focus();}
+  else if(['ArrowUp','ArrowDown'].includes(e.key)){const peers=g.items.filter(i=>step===2?stepClass({i})===stepClass({i:item}):Boolean(i.required)===Boolean(item.required));const index=peers.indexOf(item)+(e.key==='ArrowDown'?1:-1),target=peers[index];if(target)moveItemDrop({id:item.id,group},document.querySelector(`[data-item-row="${target.id}"]`),e.key==='ArrowDown');}
  }
  const picker=e.target.closest('.item-picker');if(!picker)return;const menu=picker.querySelector('.item-options'),trigger=picker.querySelector('[data-item-menu]');
  if(e.key==='Escape'){closeItemMenus();trigger.focus();e.preventDefault();}
