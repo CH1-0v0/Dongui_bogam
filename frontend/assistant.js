@@ -159,6 +159,7 @@ async function askWork(text='',fresh=false,display=text){
  finally{if(workSession===s){s.busy=false;renderAssistant();}}
 }
 function startWork(business){
+ warmPdfPreview();
  if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 AI 대화로 새로 작성하시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 저장본도 삭제됩니다.'))return;
  document.querySelector('#quick-create').close();
  workSession={key:'collect',outside:false,phase:'interview',business:'',messages:[],log:[],manual:{},groups:{},plan:null,busy:false,error:''};step=-1;render();window.scrollTo(0,0);askWork(business,true);

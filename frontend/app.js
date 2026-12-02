@@ -748,7 +748,7 @@ function previewControls(editing,top=false){
  return `<nav class="a4-page-nav ${top?'a4-nav-top':''}" aria-label="미리보기 ${top?'상단':'하단'} 쪽 이동" ${editing?'hidden':''}><button data-preview-move="-1" disabled>← 이전 쪽</button><output class="a4-page-counter" aria-live="polite">1 / 1쪽</output><button data-preview-move="1" disabled>다음 쪽 →</button>${top?'<span class="preview-zoom"><button data-preview-zoom="-0.1" aria-label="미리보기 축소">−</button><output class="preview-zoom-value">100%</output><button data-preview-zoom="0.1" aria-label="미리보기 확대">＋</button><button data-preview-zoom="fit">가로 맞춤</button></span>':''}</nav>`;
 }
 function previewMarkup(html,editing=false){
- return `<p class="a4-preview-status muted" role="status">${editing?'색과 점선으로 표시한 부분을 직접 수정할 수 있습니다. 저장하면 A4 쪽 미리보기가 갱신됩니다.':'A4 미리보기를 준비하고 있습니다…'}</p>${previewControls(editing,true)}<div class="a4-document-frame" role="region" aria-label="A4 문서 쪽 미리보기" data-zoom="1" hidden></div>${previewControls(editing)}<div id="preview-docs" class="document-source">${html}</div>`;
+ return `<p class="a4-preview-status muted" role="status">${editing?'색과 점선으로 표시한 부분을 직접 수정할 수 있습니다. 저장하면 A4 쪽 미리보기가 갱신됩니다.':'A4 미리보기를 준비하고 있습니다…'}</p>${previewControls(editing,true)}<div class="a4-document-frame" role="region" aria-label="A4 문서 쪽 미리보기" data-zoom="1" hidden></div>${previewControls(editing)}<div id="preview-docs" class="document-source" ${editing?'':'hidden'}>${html}</div>`;
 }
 
 let a4PreviewVersion=0,a4PreviewTimer,pdfViewer,a4PreviewCache,a4PreviewPage=1;
@@ -760,8 +760,10 @@ function scheduleA4Preview(){
  // Keep the previous pages on screen while the new PDF is built, then swap all pages at once (no blank flash).
  const showPages=pages=>{frame.replaceChildren(...pages);frame.hidden=false;frame.dataset.pages=pages.length;status.textContent='A4 · 총 '+pages.length+'쪽';document.querySelector('#preview-docs').hidden=true;showA4Page(a4PreviewPage);};
  if(!frame.querySelector('.a4-paper')&&a4PreviewCache?.pages?.length)showPages(a4PreviewCache.pages);
+ // First build: hold an empty A4 sheet of the final size so the PDF pages replace it without a jump.
+ if(!frame.querySelector('.a4-paper')){const sheet=document.createElement('section');sheet.className='a4-paper a4-placeholder';sheet.setAttribute('aria-hidden','true');sheet.innerHTML='<p class="a4-page-label">1쪽</p><div class="a4-placeholder-sheet"><span class="review-spinner"></span></div>';frame.replaceChildren(sheet);frame.hidden=false;document.querySelector('#preview-docs').hidden=true;fitA4Page();}
  // Typing: wait for a short pause before rebuilding the PDF.
- const delay=frame.querySelector('.a4-paper')?600:0;
+ const delay=frame.querySelector('.a4-paper:not(.a4-placeholder)')?600:0;
  a4PreviewTimer=setTimeout(async()=>{
   let documentPdf,loadingTask;
   try{
@@ -784,7 +786,7 @@ function scheduleA4Preview(){
    }
    if(version!==a4PreviewVersion||!frame.isConnected)return;
    a4PreviewCache={key,pages};showPages(pages);
-  }catch{if(version===a4PreviewVersion&&frame.isConnected){status.textContent='A4 미리보기를 만들지 못했습니다. 문서 내용을 확인한 뒤 다시 시도해 주세요.';document.querySelector('#preview-docs').hidden=false;frame.hidden=true;}}
+  }catch{if(version===a4PreviewVersion&&frame.isConnected){status.textContent='A4 미리보기를 만들지 못했습니다. 문서 내용을 확인한 뒤 다시 시도해 주세요.';document.querySelector('#preview-docs').hidden=false;frame.hidden=true;frame.querySelector('.a4-placeholder')?.remove();}}
   finally{await loadingTask?.destroy().catch(()=>{});}
  },delay);
 }
@@ -1015,7 +1017,7 @@ function showQuickMethod(method,focus=true){
 }
 function openQuickCreate(method='choose'){
  quickForm.reset();quickAiForm.reset();quickPreview.hidden=true;
- quickDialog.showModal();showQuickMethod(method);
+ quickDialog.showModal();showQuickMethod(method);warmPdfPreview();
 }
 const quickPreview = quickDialog.querySelector('#quick-preview');
 const quickApply = quickForm.querySelector('[type="submit"]');
@@ -1354,7 +1356,7 @@ document.addEventListener('click',e=>{
   refreshItemRiskBadges();
   if(basicsChecked)showBasicsIssues();
  }
- if('quickCreate' in d)openQuickCreate();
+ if('quickCreate' in d||'navQuick' in d)openQuickCreate();
  if(d.quickMethod)showQuickMethod(d.quickMethod);
  if('go' in d)go(Number(d.go));
  if(d.add){

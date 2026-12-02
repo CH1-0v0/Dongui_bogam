@@ -654,7 +654,7 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 }
 @media(max-width:570px) {
  .head {flex-wrap:wrap;justify-content:space-between;gap:0 8px}
- .head nav {order:3;flex-basis:100%}
+ .head nav {order:3;flex-basis:100%;justify-content:center}
  .head nav button {padding-inline:10px}
  .head .ministry-logo {width:75px}
  .home-intro h1 {font-size:clamp(39px,11vw,62px)}
@@ -747,3 +747,7 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .work-error {display:grid;justify-items:start;gap:8px;min-width:0;overflow-wrap:anywhere}
 .work-error p {min-width:0}
 .work-error small {display:block;margin-top:4px}
+
+/* Empty A4 sheet shown while the first PDF preview is built; same size as the rendered page. */
+.a4-placeholder-sheet{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:210/297;background:var(--white)}
+.a4-placeholder-sheet .review-spinner{width:22px;height:22px;opacity:.6}
