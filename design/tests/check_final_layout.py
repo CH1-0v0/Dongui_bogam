@@ -99,3 +99,15 @@ for table in body.findall('.//p:tbl',ns):
     elif columns==2 and '□ 동의' in text(cells[1]):
         assert int(cells[1].find('p:cellSz',ns).get('width'))==last_data_width
 print('PASS HWPX consent divider aligns with the preceding retention column')
+
+guardian=next(p for p in body.findall('.//p:p',ns) if text(p)=='만 14세 미만 아동의 법정대리인 동의')
+for run in guardian.findall('p:run',ns):
+    prop=head.find(f'.//h:charPr[@id="{run.get("charPrIDRef")}"]',ns)
+    assert prop.find('h:bold',ns) is not None
+    assert prop.get('height')=='1000' and prop.get('textColor')=='#000000'
+for table in body.findall('.//p:tbl',ns):
+    cells=table.findall('p:tr/p:tc',ns)
+    if table.get('colCnt')=='2' and len(cells)>=2 and '□ 동의' in text(cells[1]):
+        assert all(c.find('p:cellSz',ns).get('height')=='2083' for c in cells)
+        assert int(table.find('p:sz',ns).get('height'))==2083*int(table.get('rowCnt'))
+print('PASS guardian heading is black bold at body size; consent rows gain approximately 1mm')
