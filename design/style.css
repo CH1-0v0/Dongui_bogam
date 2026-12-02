@@ -476,7 +476,7 @@ body{word-break:keep-all;overflow-wrap:break-word}.doc-table td,.doc-table th{wo
 .final-review li{padding-block:8px}.final-review li p{margin:5px 0 0;line-height:1.65}.final-review ul{margin-block:8px}.final-review .human-review{margin:12px 0;padding:12px}.final-review .review-checks{padding-block:11px}.final-review .review-check-description{margin-top:5px}
 @media print{#print .doc h1{border:1px solid #8e9eb5;padding:10px;word-break:keep-all}}
 @media(max-width:570px){.preview-edit-actions{width:100%;justify-content:flex-end}.a4-page-nav{gap:5px}.a4-page-nav button{font-size:12px;padding:6px 8px}}
-.doc .signature-date{margin-bottom:2em}.doc .doc-agency{margin-top:calc(18px + 1em)}
+.doc .signature-date{padding-top:1.5em;margin-bottom:2em}.doc .doc-agency{margin-top:calc(18px + 1em)}
 .class-item b,.item-picker button,.catalog-result strong,.candidate-title,.doc-text,.final-review p{word-break:keep-all;overflow-wrap:break-word}
 /* Reviewed laws have a distinct title band and clear expanded-content hierarchy. */
 .law-options-group>summary{background:var(--soft);padding:9px 12px;border-radius:7px;font-weight:800}
