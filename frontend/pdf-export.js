@@ -207,12 +207,14 @@ export async function createPdf(body,tableGrid){
    else if(node.matches('.guardian-heading')){y-=16.5;paragraph(nodeText(node),{font:bold,align:'right'});}
    else if(node.matches('.doc-intro'))paragraph(nodeText(node),{after:16.5});
    else if(node.closest('.sign'))paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});
-   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11});
-   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',keep:node.nextElementSibling?.matches('.doc-marketing')?50:29});
+   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11,after:node.nextElementSibling?.matches('.doc-choice')?2:8});
+   // The consent line follows its refusal note closely.
+   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',keep:node.nextElementSibling?.matches('.doc-marketing')?50:29,after:node.nextElementSibling?.matches('.doc-choice')?2:8});
    else if(node.matches('.doc-choice')){
     const [question,choices]=Array.from(node.children,nodeText);
     room(17);
-    draw(' '+question,margin,y-11,regular,11,ink);
+    // ☞ is indented under the note text; the 동의/미동의 boxes stay at the right edge.
+    draw(question,margin+16,y-11,regular,11,ink);
     draw(choices,margin,y-11,bold,11,ink,contentWidth,'right');
     y-=29;
    }
