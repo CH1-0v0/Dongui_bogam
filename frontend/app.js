@@ -1064,8 +1064,12 @@ quickForm.addEventListener('submit',async e=>{
  collect.purpose=quickPreview.querySelector('[data-quick-purpose]').value.trim();
  collect.period=quickPreview.querySelector('[data-quick-period]').value.trim();
  draft.quickNote=template.note||'';
- names.forEach(name=>add('collect',name,template.required===true,draft));
- const reviewItems=template.reviewRequired?collect.items.filter(i=>template.items.some(name=>standardItemName(name)===i.name)):[];
+ // The template's own items are always required; items the user adds keep the template's default.
+ const templateNames=new Set(template.items.map(standardItemName));
+ names.forEach(name=>add('collect',name,templateNames.has(name)||template.required===true,draft));
+ // Any change to the purpose, items or period gets a legal review, like the templates that always need one.
+ const edited=collect.purpose!==template.purpose.trim()||collect.period!==String(template.period??'').trim()||names.length!==templateNames.size||names.some(name=>!templateNames.has(name));
+ const reviewItems=template.reviewRequired?collect.items.filter(i=>templateNames.has(i.name)):edited?[...collect.items]:[];
  if(reviewItems.length||collect.items.some(i=>rnn(i.name))){
   quickApply.disabled=true;
   quickForm.elements.template.disabled=true;quickPreview.inert=true;
