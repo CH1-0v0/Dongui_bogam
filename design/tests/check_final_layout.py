@@ -4,7 +4,11 @@ from pathlib import Path
 ns={'h':'http://www.hancom.co.kr/hwpml/2011/head','p':'http://www.hancom.co.kr/hwpml/2011/paragraph'}
 with zipfile.ZipFile('.test-output/final-layout.hwpx') as z:
     head=ET.fromstring(z.read('Contents/header.xml'));body=ET.fromstring(z.read('Contents/section0.xml'))
+# The notice box is a one-cell frame around body text; only data tables use the 130% table spacing.
+frames={id(t) for t in body.iter(f'{{{ns["p"]}}}tbl') if t.get('rowCnt')=='1' and t.get('colCnt')=='1'}
+framed={id(p) for t in body.iter(f'{{{ns["p"]}}}tbl') if id(t) in frames for p in t.iter(f'{{{ns["p"]}}}p')}
 for paragraph in body.findall('.//p:tc//p:p',ns):
+    if id(paragraph) in framed: continue
     prop=head.find(f'.//h:paraPr[@id="{paragraph.get("paraPrIDRef")}"]',ns)
     spacings=prop.findall('.//h:lineSpacing',ns)
     assert spacings and all(s.get('type')=='PERCENT' and s.get('value')=='130' for s in spacings)
@@ -29,9 +33,9 @@ assert not text(children[agency-1]).strip() and not text(children[agency-2]).str
 assert '거부할 경우,' not in text(body)
 print('PASS HWPX narrow classification column, generous vertical margins, word wrapping and extra date/agency spacing')
 
-questions=[p for p in body.findall('.//p:p',ns) if '☞' in text(p) and '동의하십니까?' in text(p) and p.find('.//p:tbl',ns) is None]
+questions=[p for p in body.findall('.//p:p',ns) if '▷' in text(p) and '동의하십니까?' in text(p) and p.find('.//p:tbl',ns) is None]
 assert len(questions)==7,len(questions)
-assert all(text(q).startswith((' ☞','\u00a0☞')) for q in questions)
+assert all(text(q).startswith((' ▷','\u00a0▷')) for q in questions)
 for name in ['목적 외 이용','목적 외 제공','홍보 또는 마케팅 관련']:
     assert sum(name in text(q) for q in questions)==1
 assert all('수집 목적 외 제공' not in text(q) for q in questions)
@@ -45,7 +49,8 @@ except ImportError:
     print('SKIP PDF page/text checks: PyMuPDF unavailable')
 else:
     pdf=fitz.open('.test-output/final-layout.pdf');assert len(pdf)>=2
-    assert any(d['rect'].width>510 and d['rect'].y0<50 for d in pdf[0].get_drawings())
+    # The title box spans the content width (page width minus two 56.7pt margins) inside the top margin.
+    assert any(d['rect'].width>480 and d['rect'].y0<80 for d in pdf[0].get_drawings())
     all_text=''.join(''.join(p.get_text().split()) for p in pdf)
     assert all_text.count('동의하십니까?')==7
     assert '목적외이용에동의하십니까?' in all_text and '목적외제공에동의하십니까?' in all_text

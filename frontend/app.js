@@ -215,10 +215,10 @@ function enforceRequired(item){if(rnn(item.name)||kind(item)==='unique')item.req
 function syncRequiredControl(item){
  enforceRequired(item);const control=document.querySelector(`[data-required="${item.id}"]`),holder=document.querySelector(`[data-item-row="${item.id}"] .item-controls`);
  // Unique identifiers are always required and show no switch.
- if(kind(item)==='unique'){control?.closest('.required-switch')?.remove();return;}
+ if(kind(item)==='unique'){if(control)control.closest('.required-switch').outerHTML=canSetRequired(groupKeyOf(item))?requiredSlot:'';return;}
  if(state.groups.marketing.items.includes(item)){if(control)control.closest('.required-switch').outerHTML='<span class="pill">선택</span>';return;}
  if(control)control.closest('.required-switch').outerHTML=requiredSwitch(item,'항목');
- else if(holder&&canSetRequired(groupKeyOf(item))){holder.querySelector('.pill')?.remove();holder.insertAdjacentHTML('afterbegin',requiredSwitch(item,'항목'));}
+ else if(holder&&canSetRequired(groupKeyOf(item))){holder.querySelector('.pill,.required-slot')?.remove();holder.insertAdjacentHTML('afterbegin',requiredSwitch(item,'항목'));}
 }
 
 const isManualItemName = item => item.manualName || Boolean(item.name && !itemPresetNames.has(item.name));
@@ -232,9 +232,11 @@ function basics(){
  return Object.entries(state.groups).map(([key,g])=>{
   const title=key==='provide'?'제공받는 자의 ':'';
   const hasRequiredControls=canSetRequired(key);
-  return `<section class="panel"><div class="panelhead"><h2>${groupNames[key]}</h2>${checkbox(groupNames[key]+' 사용',`data-enable="${key}"`,g.enabled)}</div>${g.enabled?`<div class="pair">${key==='provide'?field('제공받는 자','groups.provide.recipient',g.recipient,'기관 또는 법인명',false,true)+checkbox('수집 목적 외 제공','data-outside',g.outside):''}${field(title+'이용 목적',`groups.${key}.purpose`,g.purpose,'예: 프로그램 신청 관리',false,true)}${field(title+'보유 및 이용 기간',`groups.${key}.period`,g.period,'예: 사업 종료 후 1년',false,true)}</div>${key==='collect'?`<fieldset class="optional-details"><legend>선택 항목의 이용 조건</legend><div class="pair">${field('선택 항목 이용 목적','groups.collect.optionalPurpose',g.optionalPurpose,'필수항목과 같으면 공백')}${field('선택 항목 보유 및 이용 기간','groups.collect.optionalPeriod',g.optionalPeriod,'필수항목과 같으면 공백')}</div></fieldset>`:''}<div class="actions bulk-required"><strong>항목명</strong>${hasRequiredControls?`<button data-bulk-required="${key}" value="required" ${g.items.length?'':'disabled'}>모두 필수</button><button data-bulk-required="${key}" value="optional" ${g.items.length?'':'disabled'}>모두 선택</button>`:''}</div><div class="item-list">${g.items.map((i,n)=>`<div class="item-row" data-personal-kind="${kind(i)}" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}${itemNameControl(i,n)}<div class="item-controls">${kind(i)==='unique'?'':hasRequiredControls?requiredSwitch(i,'항목 '+(n+1)):key==='marketing'?'<span class="pill">선택</span>':''}<button class="danger" data-delete="${i.id}" aria-label="항목 ${n+1} 삭제">삭제</button></div><div class="notice item-hint" id="hint-${i.id}">${itemNameHelp(i)}</div></div>`).join('')}</div><div class="actions item-add-actions">${key==='collect'?'<p class="muted">필요한 항목명만 추가하세요. 실제 이름이나 전화번호는 입력하지 마세요.</p>':''}<button data-add="${key}">＋ 항목 추가</button></div>`:'<p class="muted">필요한 처리 유형만 선택하세요.</p>'}</section>`;
+  return `<section class="panel"><div class="panelhead"><h2>${groupNames[key]}</h2>${checkbox(groupNames[key]+' 사용',`data-enable="${key}"`,g.enabled)}</div>${g.enabled?`<div class="pair">${key==='provide'?field('제공받는 자','groups.provide.recipient',g.recipient,'기관 또는 법인명',false,true)+checkbox('수집 목적 외 제공','data-outside',g.outside):''}${field(title+'이용 목적',`groups.${key}.purpose`,g.purpose,'예: 프로그램 신청 관리',false,true)}${field(title+'보유 및 이용 기간',`groups.${key}.period`,g.period,'예: 사업 종료 후 1년',false,true)}</div>${key==='collect'?`<fieldset class="optional-details"><legend>선택 항목의 이용 조건</legend><div class="pair">${field('선택 항목 이용 목적','groups.collect.optionalPurpose',g.optionalPurpose,'필수항목과 같으면 공백')}${field('선택 항목 보유 및 이용 기간','groups.collect.optionalPeriod',g.optionalPeriod,'필수항목과 같으면 공백')}</div></fieldset>`:''}<div class="actions bulk-required"><strong>항목명</strong>${hasRequiredControls?`<button data-bulk-required="${key}" value="required" ${g.items.length?'':'disabled'}>모두 필수</button><button data-bulk-required="${key}" value="optional" ${g.items.length?'':'disabled'}>모두 선택</button>`:''}</div><div class="item-list">${g.items.map((i,n)=>`<div class="item-row" data-personal-kind="${kind(i)}" data-item-row="${i.id}" data-item-group="${key}">${dragHandle(i,key)}${itemNameControl(i,n)}<div class="item-controls">${kind(i)==='unique'?(hasRequiredControls?requiredSlot:''):hasRequiredControls?requiredSwitch(i,'항목 '+(n+1)):key==='marketing'?'<span class="pill">선택</span>':''}<button class="danger" data-delete="${i.id}" aria-label="항목 ${n+1} 삭제">삭제</button></div><div class="notice item-hint" id="hint-${i.id}">${itemNameHelp(i)}</div></div>`).join('')}</div><div class="actions item-add-actions">${key==='collect'?'<p class="muted">필요한 항목명만 추가하세요. 실제 이름이나 전화번호는 입력하지 마세요.</p>':''}<button data-add="${key}">＋ 항목 추가</button></div>`:'<p class="muted">필요한 처리 유형만 선택하세요.</p>'}</section>`;
  }).join('')+`<p class="muted">민감정보일 가능성이 높은 항목은 다음 단계에서 우선 민감정보로 분류합니다.</p><p id="sensitivity-status" class="notice" role="status"></p>`;
 }
+// Keeps a unique identifier's row aligned with rows that have a switch.
+const requiredSlot='<span class="required-switch required-slot" aria-hidden="true"><span class="required-track"></span><span>필수</span></span>';
 const requiredSwitch = (item,label) => {const fixed=rnn(item.name)||kind(item)==='unique';return `<label class="required-switch"><input type="checkbox" role="switch" aria-label="${safe(label)} 필수 여부" data-required="${item.id}" ${item.required||fixed?'checked':''} ${fixed?'disabled title="고유식별정보는 필수로 고정됩니다"':''}><span class="required-track" aria-hidden="true"></span><span aria-hidden="true">${fixed?'필수 고정':item.required?'필수':'선택'}</span></label>`;};
 const classificationGroups=['required','optional','sensitive','unique'];
 // Only collection and use beyond the purpose ask for required/optional consent; provision and marketing do not.
@@ -571,7 +573,7 @@ function categoryGrounds(type,label){
  const available=candidates.filter(({n})=>!lawSearch.hidden?.includes(n));
  const visible=available.filter(({key})=>!activeKeys.size||activeKeys.has(key)||lawSearch.showAlternatives?.[type]);
  const alternativeCount=available.length-visible.length;
- return `<section class="panel ground-category" data-ground-category="${type}"><h2>${label}</h2>${groundPurpose(list)}<div class="actions applied-law-actions">${[...new Map(state.grounds.filter(b=>b.type===type&&!b.bundleSupplement).map(b=>[groundDisplayKey(b),b])).values()].map(b=>`<button data-edit-ground="${b.id}">적용 법령 수정 · ${safe(b.cite)}</button>`).join('')}</div><div class="category-items">${list.map(e=>`<div class="row"><b>${safe(e.i.name)}</b><span class="pill ${LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i))?'':'pending'}">${groundItemStatus(e)}</span></div>`).join('')}</div>${[...grouped.values()].map(records=>{records=[...records].sort((x,y)=>Boolean(x.applicationPending)-Boolean(y.applicationPending));const b=records[0],ids=[...new Set(records.flatMap(r=>r.ids))],pending=records.filter(r=>r.applicationPending).length,label=!pending?'적용한 근거':pending===records.length?'입력한 근거 · 적용 요건 추가 확인':'적용한 근거 · 일부 항목 적용 요건 추가 확인';return `<details class="basis applied-basis"><summary>${label}: ${safe(b.cite||cite(b))}</summary><p>적용 항목: ${ids.map(id=>safe(getItem(id)?.name)).join(', ')}</p><p>${safe(LawBasis.rules[b.basisCode]?.pipa)} (법령 근거)</p><blockquote class="law-excerpt">${safe(records.find(r=>r.excerpt)?.excerpt||b.excerpt)}</blockquote>${records.map(r=>`${records.length>1?`<p>${r.applicationPending?'적용 요건 추가 확인':'적용 완료'}: ${r.ids.map(id=>safe(getItem(id)?.name)).join(', ')}</p>`:''}<div class="actions"><button data-edit-ground="${r.id}">적용 항목·근거 수정</button><button class="danger cancel-law" data-remove-ground="${r.id}">이 근거 적용 취소</button></div>`).join('')}</details>`;}).join('')}${candidates.length?`<details class="law-options-group" data-law-group="${type}" ${lawSearch.groupOpen?.[type]===false?'':'open'}><summary>검토할 법령 ${visible.length}개</summary><div class="law-options-children">`:''}${visible.map(({c,n,key})=>{
+ return `<section class="panel ground-category" data-ground-category="${type}"><h2>${label}</h2>${groundPurpose(list)}<div class="actions applied-law-actions">${[...new Map(state.grounds.filter(b=>b.type===type&&!b.bundleSupplement).map(b=>[groundDisplayKey(b),b])).values()].map(b=>`<button data-edit-ground="${b.id}">적용 법령 수정 · ${safe(b.cite)}</button>`).join('')}</div><div class="category-items">${list.map(e=>`<div class="row"><b>${safe(e.i.name)}</b><span class="pill ${LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i))?'':rnn(e.i.name)?'blocked':'pending'}">${groundItemStatus(e)}</span></div>`).join('')}</div>${[...grouped.values()].map(records=>{records=[...records].sort((x,y)=>Boolean(x.applicationPending)-Boolean(y.applicationPending));const b=records[0],ids=[...new Set(records.flatMap(r=>r.ids))],pending=records.filter(r=>r.applicationPending).length,label=!pending?'적용한 근거':pending===records.length?'입력한 근거 · 적용 요건 추가 확인':'적용한 근거 · 일부 항목 적용 요건 추가 확인';return `<details class="basis applied-basis"><summary>${label}: ${safe(b.cite||cite(b))}</summary><p>적용 항목: ${ids.map(id=>safe(getItem(id)?.name)).join(', ')}</p><p>${safe(LawBasis.rules[b.basisCode]?.pipa)} (법령 근거)</p><blockquote class="law-excerpt">${safe(records.find(r=>r.excerpt)?.excerpt||b.excerpt)}</blockquote>${records.map(r=>`${records.length>1?`<p>${r.applicationPending?'적용 요건 추가 확인':'적용 완료'}: ${r.ids.map(id=>safe(getItem(id)?.name)).join(', ')}</p>`:''}<div class="actions"><button data-edit-ground="${r.id}">적용 항목·근거 수정</button><button class="danger cancel-law" data-remove-ground="${r.id}">이 근거 적용 취소</button></div>`).join('')}</details>`;}).join('')}${candidates.length?`<details class="law-options-group" data-law-group="${type}" ${lawSearch.groupOpen?.[type]===false?'':'open'}><summary>검토할 법령 ${visible.length}개</summary><div class="law-options-children">`:''}${visible.map(({c,n,key})=>{
  const selected=state.groundDraft?.candidateKey===key;
  const applied=state.grounds.find(b=>b.candidateKey===key);
  const folded=lawSearch.dismissed?.includes(n);
@@ -715,7 +717,7 @@ function categoryTable(rows,editable){
   const text=editableText({purpose:'이용 목적',period:'보유 및 이용기간',recipient:'제공받는 자'}[key],keys[0],row.g[key],editable);
   return `<td data-merge-keys="${safe(JSON.stringify(keys))}"${end-index>1?` rowspan="${end-index}"`:''}>${important?importantText(text):text}</td>`;
  };
- return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">☞ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
+ return `<article class="doc-category" data-document-category="${safe([first.key,first.classification,first.classification==='general'?first.required:''].join('.'))}"><h3><span class="doc-text">${safe(first.key==='collect'&&first.classification==='general'?'일반 개인정보':first.key==='collect'&&first.classification==='sensitive'?'민감정보':documentCategory(first))}</span></h3><table class="doc-table"><thead><tr>${first.key==='collect'&&first.classification==='general'||rows.length>1?'<th scope="col">구분</th>':''}${provider?'<th scope="col">제공받는 자</th>':''}<th scope="col">개인정보 항목</th><th scope="col">${provider?'제공받는 자의 이용 목적':'이용 목적'}</th><th scope="col">보유 및 이용기간</th></tr></thead><tbody>${rows.map((row,index)=>{const items=row.classification==='mixed'?row.items.map(i=>{const name=`<span class="doc-text">${safe(i.name)}</span>`;return kind(i)==='general'&&!rnn(i.name)?name:importantText(name);}).join(', '):`<span class="doc-text">${safe(row.items.map(i=>i.name).join(', '))}</span>`;return `<tr class="doc-consent-row" data-consent-row="${row.k}">${first.key==='collect'&&first.classification==='general'||rows.length>1?`<th scope="row">${row.required}</th>`:''}${provider?conditionCell(row,index,'recipient',true):''}<td data-consent-items="${row.k}">${['general','mixed'].includes(row.classification)?items:importantText(items)}</td>${conditionCell(row,index,'purpose',provider)}${conditionCell(row,index,'period',true)}</tr>`;}).join('')}</tbody></table>${rows.map(s=>`<div class="doc-consent" data-consent-section="${s.k}">${note(refusalPrefix(s)+refusalText(s,editable))}${s.key==='marketing'?`<p class="doc-marketing"><strong>${editableText('마케팅 안내',s.k+'.marketing','제공하신 연락처로 마케팅 안내나 홍보 연락을 받을 수 있습니다.',editable)}</strong></p>`:''}<p class="doc-choice"><span class="doc-text">▷ ${s.key==='marketing'?'홍보 또는 마케팅 관련 연락을 받는 것':safe(documentCategory(s))+(s.key==='collect'?'의 수집·이용':'')}에 동의하십니까?</span><strong>□ 동의　 □ 미동의</strong></p></div>`).join('')}</article>`;
 }
 function noticeIntroduction(rows){
  const citationsByAction=new Map();
@@ -842,23 +844,37 @@ function ensureOutputDefaults(){
 }
 // Step 4 lets people switch consent items between required and optional without going back to step 1.
 // Items processed under a legal basis are not listed: they need no consent, so required/optional does not apply.
-let consentRequiredOpen=false;
+let consentRequiredOpen=false,refusalPanelOpen=true;
 function consentRequiredPanel(){
  // Grouped by processing type and kind so the same item name (e.g. 성명) is never ambiguous.
  const rows=entries().filter(e=>hasRequiredChoice(e.key)&&['general','sensitive'].includes(lawClassification(e.i))&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
  if(!rows.length)return '';
- const blocks=[];for(const key of Object.keys(state.groups))for(const k of ['general','sensitive']){const list=rows.filter(e=>e.key===key&&lawClassification(e.i)===k);if(list.length)blocks.push(`<p class="consent-required-heading">${safe(groupNames[key])} › ${safe(categoryNames[k])}</p><div class="consent-required-list">${list.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,groupNames[key]+' '+categoryNames[k]+' '+e.i.name)}</div>`).join('')}</div>`);}
+ // Three headings are enough: general collection, sensitive collection, and use beyond the purpose.
+ const sections=[['개인정보 수집·이용',e=>e.key==='collect'&&lawClassification(e.i)==='general'],['민감정보',e=>e.key==='collect'&&lawClassification(e.i)==='sensitive'],['목적 외 이용',e=>e.key==='extra']];
+ const blocks=sections.map(([title,match])=>{const list=rows.filter(match);return list.length?`<p class="consent-required-heading">${title}</p><div class="consent-required-list">${list.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,title+' '+e.i.name)}</div>`).join('')}</div>`:'';}).filter(Boolean);
  return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">필수·선택을 정하는 동의 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p>${blocks.join('')}</details>`;
 }
 // Remember whether the panel is open, since each switch change redraws the step.
-document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;},true);
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;if(e.target.matches?.('[data-refusal-panel]'))refusalPanelOpen=e.target.open;},true);
+// General and sensitive collection consents get one block with a 필수/선택 row each, shown only for the rows in this document.
+function refusalFields(rows){
+ const input=s=>`<textarea data-path="refusals.${s.k.replaceAll('.',':')}" placeholder="해당하는 불이익 또는 안내 내용을 입력하세요." required aria-label="${safe(sectionTitle(s))} 동의 거부 시 불이익">${safe(state.refusals[s.k])}</textarea>`;
+ const paired=s=>s.key==='collect'&&['general','sensitive'].includes(s.classification);
+ const done=new Set();
+ return rows.map(s=>{
+  if(!paired(s))return field(sectionTitle(s)+(s.classification==='rnn'?' · 번호 미제공 시 안내':''),'refusals.'+s.k.replaceAll('.',':'),state.refusals[s.k],'해당하는 불이익 또는 안내 내용을 입력하세요.',true,true);
+  if(done.has(s.classification))return '';done.add(s.classification);
+  const group=rows.filter(r=>paired(r)&&r.classification===s.classification).sort((a,b)=>(a.required==='필수'?0:1)-(b.required==='필수'?0:1));
+  return `<fieldset class="refusal-table"><legend>${s.classification==='sensitive'?'민감정보':'일반 개인정보'}${requiredMark}</legend>${group.map(r=>`<label class="refusal-row"><span class="refusal-kind">${r.required}</span>${input(r)}</label>`).join('')}</fieldset>`;
+ }).join('');
+}
 function output(){
  ensureOutputDefaults();
  const rows=hasConsent()?refusalSections():[];
  const docs=documentHTML(documentEditing);
  return `<div class="output-layout"><div class="stack output-settings"><section class="panel stack output-setting"><h2 id="agency-heading">기관명${requiredMark}</h2><div class="field"><input data-path="agency" aria-labelledby="agency-heading" value="${safe(state.agency)}" required></div></section>${state.autoDraft?assistantDraftFields():''}
  ${hasConsent()?`<fieldset class="panel child-choice"><legend>만 14세 미만 아동 대상 여부${requiredMark}</legend><p class="muted">아동 대상이면 동의서에 법정대리인 동의·서명란을 추가합니다.</p><div class="actions"><label class="check"><input type="radio" name="child" required data-child value="yes" ${state.child?'checked':''}> 대상</label><label class="check"><input type="radio" name="child" required data-child value="no" ${state.child===false?'checked':''}> 대상 아님</label></div></fieldset>`:''}
- <section class="panel stack"><h2>동의 거부 시 불이익</h2>${rows.length?'<p class="muted">동의를 거부하거나 정보를 제공하지 않았을 때의 영향을 적어 주세요.</p>':''}${rows.length?rows.map(s=>field(sectionTitle(s)+(s.classification==='rnn'?' · 번호 미제공 시 안내':''),'refusals.'+s.k.replaceAll('.',':'),state.refusals[s.k],'해당하는 불이익 또는 안내 내용을 입력하세요.',true,true)).join(''):'<p class="not-applicable">동의를 받아 개인정보를 수집하지 않기 때문에 해당사항 없습니다.</p>'}</section>
+ <details class="panel stack refusal-panel" data-refusal-panel ${refusalPanelOpen?'open':''}><summary><h2>동의 거부 시 불이익</h2></summary>${rows.length?'<p class="muted">동의를 거부하거나 정보를 제공하지 않았을 때의 영향을 적어 주세요.</p>':''}${rows.length?refusalFields(rows):'<p class="not-applicable">동의를 받아 개인정보를 수집하지 않기 때문에 해당사항 없습니다.</p>'}</details>
  ${consentRequiredPanel()}
 </div>
  <section class="panel preview-panel"><div class="panelhead"><h2>문서 미리보기</h2><div class="preview-edit-actions"><button data-toggle-document-edit aria-pressed="${documentEditing}">${documentEditing?'저장하기':'내용 직접 수정하기'}</button><button class="primary" data-finish ${docs?'':'disabled'}>완성하기</button></div></div><p class="notice" id="output-status" role="status"></p>${previewMarkup(docs||'<p>문서에 표시할 항목이 없습니다.</p>',documentEditing)}</section></div>`;
@@ -899,7 +915,8 @@ function reviewDocument(){
   if(s.key==='provide')checks[checks.findIndex(c=>c[0]==='수집·이용 목적')][0]='제공받는 자의 이용 목적';
   checks.push(['독립된 동의·미동의 선택란',choice.includes('□ 동의')&&choice.includes('□ 미동의')]);
   if(s.key==='marketing')checks.push(['홍보·판매 권유 연락 사실',Boolean(scope?.querySelector('.doc-marketing')?.textContent.trim())]);
-  checks.push(['동의란의 개인정보 구분명 표시',choice.includes(documentCategory(s))]);
+  // The marketing question names it as '홍보 또는 마케팅 관련 연락' rather than repeating the full heading.
+  checks.push(['동의란의 개인정보 구분명 표시',choice.includes(s.key==='marketing'?'홍보 또는 마케팅 관련':documentCategory(s))]);
   return {title:documentCategory(s),checks};
  });
  const items=[
@@ -947,6 +964,11 @@ function refreshPreview(){
 function render(){
  for(const g of Object.values(state.groups)){g.items.forEach(enforceRequired);sortRequired(g);}
  const before=new Map([...document.querySelectorAll('[data-item-row]')].map(n=>[n.dataset.itemRow,n.getBoundingClientRect()]));
+ // Rows live in containers (a processing type, and in step 2 a column). Only containers whose items changed animate,
+ // so a column growing taller does not set rows in other sections moving.
+ const rowContainer=n=>(n.dataset.itemGroup||'')+'|'+(n.closest('[data-drop-category]')?.dataset.dropCategory||'');
+ const containerOrder=()=>{const m=new Map();for(const n of document.querySelectorAll('[data-item-row]')){const k=rowContainer(n);m.set(k,(m.get(k)||'')+n.dataset.itemRow+',');}return m;};
+ const orderBefore=containerOrder();
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
  document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
@@ -959,7 +981,8 @@ function render(){
  if(step===1&&basicsChecked)showBasicsIssues();
  if(step===3)warmPdfPreview();
  if(step===4)scheduleA4Preview();
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const node of document.querySelectorAll('[data-item-row]')){const old=before.get(node.dataset.itemRow);if(!old)continue;const now=node.getBoundingClientRect(),x=old.left-now.left,y=old.top-now.top;if(Math.abs(x)+Math.abs(y)>1)node.animate([{transform:`translate(${x}px,${y}px)`,backgroundColor:'var(--wash)'},{transform:'translate(0,0)',backgroundColor:'transparent'}],{duration:320,easing:'cubic-bezier(.2,.7,.2,1)'});}
+ const orderAfter=containerOrder(),changed=new Set([...orderAfter.keys()].filter(k=>orderBefore.get(k)!==orderAfter.get(k)));
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const node of document.querySelectorAll('[data-item-row]')){const old=before.get(node.dataset.itemRow);if(!old||!changed.has(rowContainer(node)))continue;const now=node.getBoundingClientRect(),x=old.left-now.left,y=old.top-now.top;if(Math.abs(x)+Math.abs(y)>1)node.animate([{transform:`translate(${x}px,${y}px)`,backgroundColor:'var(--wash)'},{transform:'translate(0,0)',backgroundColor:'transparent'}],{duration:320,easing:'cubic-bezier(.2,.7,.2,1)'});}
 }
 
 function contextualRisk({g,i}){
@@ -1653,7 +1676,13 @@ async function createHwpx(body){
  const paraIds=[...header.matchAll(/<hh:paraPr id="(\d+)"/g)].map(m=>Number(m[1]));
  const tableCenter=Math.max(...paraIds)+1,tableLeft=tableCenter+1,tableRight=tableCenter+2;
  const tableParagraphs=[[20,tableCenter],[21,tableLeft],[23,tableRight]].map(([base,id])=>header.match(new RegExp('<hh:paraPr id="'+base+'"[\\s\\S]*?<\\/hh:paraPr>'))[0].replace('id="'+base+'"','id="'+id+'"').replace(/<hh:lineSpacing[^>]*\/>/g,'<hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/>')).join('');
- header=header.replace(/(<hh:paraProperties itemCnt=")(\d+)(")/,(_,a,n,b)=>a+(Number(n)+3)+b).replace('</hh:paraProperties>',tableParagraphs+'</hh:paraProperties>');
+ // Consent sections stay on one page like the preview: their paragraphs keep with the next one,
+ // and the marketing contact line is indented as in the preview.
+ const keepBody=tableCenter+3,keepNote=tableCenter+4,marketingLine=tableCenter+5;
+ const shape=(base,id,edit)=>edit(header.match(new RegExp('<hh:paraPr id="'+base+'"[\\s\\S]*?<\\/hh:paraPr>'))[0].replace('id="'+base+'"','id="'+id+'"'));
+ const keep=xml=>xml.replace('keepWithNext="0"','keepWithNext="1"');
+ const extraParagraphs=shape(0,keepBody,keep)+shape(21,keepNote,keep)+shape(0,marketingLine,xml=>keep(xml).replace(/<hc:left value="0"/g,'<hc:left value="1100"'));
+ header=header.replace(/(<hh:paraProperties itemCnt=")(\d+)(")/,(_,a,n,b)=>a+(Number(n)+6)+b).replace('</hh:paraProperties>',tableParagraphs+extraParagraphs+'</hh:paraProperties>');
  const charIds=[...header.matchAll(/<hh:charPr id="(\d+)"/g)].map(m=>Number(m[1]));
  const agencyStyle=Math.max(...charIds)+1,whiteUnderlineStyle=agencyStyle+1,marketingStyle=agencyStyle+2;
  const agencyBase=header.match(/<hh:charPr id="7"[\s\S]*?<\/hh:charPr>/)[0],underlineBase=header.match(/<hh:charPr id="8"[\s\S]*?<\/hh:charPr>/)[0];
@@ -1674,15 +1703,17 @@ async function createHwpx(body){
   const cells=texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableRight,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="1800"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc>`).join('');
   return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="1" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="1800" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr>${cells}</hp:tr></hp:tbl></hp:run></hp:p>`;
  };
- const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr><hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
+ const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="600" right="600" top="400" bottom="400"/><hp:tr><hp:tc name="" header="0" hasMargin="1" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
  const paragraphs=documents.flatMap(doc=>{let previous=null;const noticeContent=[];return [...doc.querySelectorAll('h1,h3,table,p')].flatMap(node=>{
    const gap=(node.matches('h3,.guardian-heading,.sign > p:first-child,.doc-agency')&&previous&&!previous.matches('.doc-intro'))?[paragraph('',0,0),...(node.matches('.doc-agency')?[paragraph('',0,0)]:[])]:[];previous=node;
-   const finish=content=>{const result=[...(node.matches('.doc-notice-heading')?[]:gap),...(Array.isArray(content)?content:[content]),...(node.matches('h1,.doc-intro,.signature-date')?[paragraph('',0,0)]:[])];if(node.closest('.notice-section')){noticeContent.push(...result);return [];}if(noticeContent.length){const frame=noticeFrame(noticeContent);noticeContent.length=0;return [frame,...result];}return result;};
+   const section=node.closest('.doc-category'),lastChoice=section&&[...section.querySelectorAll('.doc-choice')].at(-1)===node;
+   const keepTogether=xml=>section&&!lastChoice?xml.replace(/^(<hp:p [^>]*?)paraPrIDRef="0"/,'$1paraPrIDRef="'+keepBody+'"').replace(/^(<hp:p [^>]*?)paraPrIDRef="21"/,'$1paraPrIDRef="'+keepNote+'"'):xml;
+   const finish=content=>{const result=[...(node.matches('.doc-notice-heading')?[]:gap),...(Array.isArray(content)?content:[content]).map(keepTogether),...(node.matches('h1,.doc-intro,.signature-date')?[paragraph('',0,0)]:[])];if(node.closest('.notice-section')){noticeContent.push(...result);return [];}if(noticeContent.length){const frame=noticeFrame(noticeContent);noticeContent.length=0;return [frame,...result];}return result;};
    if(node.matches('table'))return finish(hwpxTable(node,paragraph,nextId,preview,cellRenderer));
    if(node.matches('.doc-choice')){
     const [question,choices]=[...node.children].map(child=>child.textContent);
     preview.push(question+' '+choices);
-    return finish(choiceTable(question,choices));
+    return finish(choiceTable(' '+question,choices));
    }
    const line=node.querySelector('.signature-line');
    if(line){
@@ -1693,7 +1724,7 @@ async function createHwpx(body){
    const title=node.matches('h1');
    const note=node.matches('.doc-note');
    const text=node.matches('.doc-choice')?[...node.children].map(child=>child.textContent).join('   '):node.textContent;
-   const align=title||node.matches('.doc-agency')?20:note?21:node.closest('.sign')?23:0;
+   const align=title||node.matches('.doc-agency')?20:note?21:node.closest('.sign')?23:node.matches('.doc-marketing')?marketingLine:0;
    const style=title?5:node.matches('.doc-agency')?agencyStyle:node.matches('.doc-marketing')?marketingStyle:node.matches('h3')?7:0;
    return finish(text.split(/\r?\n/).map(line=>{preview.push(line);return paragraph(line,align,style);}));
   });});
