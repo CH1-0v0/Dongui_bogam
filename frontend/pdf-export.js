@@ -1,7 +1,9 @@
 const assets = new URL('./export-assets/', import.meta.url);
 const [pageWidth, pageHeight] = [595.28, 841.89];
-const margin = 56.69; // 20 mm left/right
-const topMargin = 70.87, bottomMargin = 70.87; // top+header and bottom+footer: 25 mm
+// A4 margins (mm): top 15 + header 10, left 20, right 20, footer 10 + bottom 15.
+const mm = 72/25.4;
+const margin = 20*mm;
+const topMargin = 25*mm, bottomMargin = 25*mm;
 const contentWidth = pageWidth - 2 * margin;
 
 function loadScript(name, globalName){
@@ -201,21 +203,28 @@ export async function createPdf(body,tableGrid){
  pdf.setLanguage('ko-KR');
  function renderNode(node){
    if(node.matches('h1')){const titleHeight=wrapText(nodeText(node),bold,17,contentWidth).length*25.5;room(titleHeight+32);page.drawRectangle({x:margin-4,y:y-titleHeight-6,width:contentWidth+8,height:titleHeight+12,borderWidth:.5,borderColor:border,color:fill});paragraph(nodeText(node),{font:bold,size:17,color:blue,align:'center',after:24.5,keep:20});}
-   else if(node.matches('h3')){if(!node.matches('.doc-notice-heading'))y-=16.5;paragraph(nodeText(node),{font:bold,size:13,color:blue,after:node.matches('.doc-notice-heading')?1:8,keep:58});}
+   else if(node.matches('h3')){if(!node.matches('.doc-notice-heading')&&y<pageHeight-topMargin)y-=16.5;paragraph(nodeText(node),{font:bold,size:13,color:blue,after:node.matches('.doc-notice-heading')?1:8,keep:58});}
    else if(node.matches('table'))table(node);
    else if(node.matches('.doc-agency')){y-=16.5;paragraph(nodeText(node),{font:bold,size:15,align:'center'});}
    else if(node.matches('.guardian-heading')){y-=16.5;paragraph(nodeText(node),{font:bold,align:'right'});}
    else if(node.matches('.doc-intro'))paragraph(nodeText(node),{after:16.5});
    else if(node.closest('.sign'))paragraph(nodeText(node),{align:'right',after:node.matches('.signature-date')?24.5:8});
-   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11,after:node.nextElementSibling?.matches('.doc-choice')?2:8});
+   else if(node.matches('.doc-marketing'))paragraph(nodeText(node),{font:bold,size:11,color:blue,inset:11,after:4,keep:24});
    // The consent line follows its refusal note closely.
-   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',keep:node.nextElementSibling?.matches('.doc-marketing')?50:29,after:node.nextElementSibling?.matches('.doc-choice')?2:8});
+   else if(node.matches('.doc-note'))paragraph(nodeText(node).replace(/^※\s*/,''),{prefix:'※',after:node.closest('.doc-consent')?2:8});
+   // Consent questions form one bordered two-column box: question | □ 동의 □ 미동의.
    else if(node.matches('.doc-choice')){
     const [question,choices]=Array.from(node.children,nodeText);
-    room(17);
-    draw(' '+question,margin,y-11,regular,11,ink);
-    draw(choices,margin,y-11,bold,11,ink,contentWidth,'right');
-    y-=29;
+    const first=!node.previousElementSibling,last=!node.nextElementSibling,answer=150,pad=6,size=11,leading=size*1.5;
+    const lines=wrapText(question,regular,size,contentWidth-answer-2*pad),rowHeight=lines.length*leading+2*pad-4;
+    if(first)y-=4;
+    room(rowHeight);
+    page.drawRectangle({x:margin,y:y-rowHeight,width:contentWidth-answer,height:rowHeight,borderWidth:.7,borderColor:ink});
+    page.drawRectangle({x:margin+contentWidth-answer,y:y-rowHeight,width:answer,height:rowHeight,borderWidth:.7,borderColor:ink});
+    lines.forEach((line,n)=>draw(line,margin+pad,y-pad+1-size-n*leading,regular,size,ink));
+    draw(choices,margin+contentWidth-answer,y-(rowHeight+size)/2+1,bold,size,ink,answer,'center');
+    y-=rowHeight;
+    if(last)y-=12;
    }
    else paragraph(nodeText(node));
  }
@@ -251,7 +260,7 @@ export async function createPdf(body,tableGrid){
  if(pages.length>1)pages.forEach((pdfPage,index)=>{
   const label=(index+1)+' / '+pages.length;
   const size=9;
-  pdfPage.drawText(label,{font:regular,size,color:ink,x:(pageWidth-regular.widthOfTextAtSize(label,size))/2,y:margin/2});
+  pdfPage.drawText(label,{font:regular,size,color:ink,x:(pageWidth-regular.widthOfTextAtSize(label,size))/2,y:15*mm});
  });
  const blob=new Blob([await pdf.save()],{type:'application/pdf'});blob.pageCount=pages.length;return blob;
 }
