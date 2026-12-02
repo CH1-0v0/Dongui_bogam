@@ -18,6 +18,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3055';
    assert.equal(await waiting.locator('.review-spinner').isVisible(),true);
    assert.equal(await waiting.isDisabled(),true);
    const data=route.request().postDataJSON();
+   if(!data.business.includes('강사료'))return route.fulfill({json:{residentCheck:{status:'not_found'},grounds:[]}});
    assert.ok(feeItems.every(name=>data.manual.items.split(', ').includes(name)));
    assert.equal(data.manual.period,'5년');
    assert.deepEqual(data.messages,[]);
@@ -40,9 +41,14 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3055';
    await page.locator(`.stepper [data-go="${step}"][aria-current="step"]`).waitFor();
    return page.evaluate(()=>state.groups.collect.items.map(item=>[item.name,item.required]));
   }
-  const event=await use('교육·행사 참여 동의서',4);
-  assert.ok(event.some(([,required])=>!required));
+  // An unchanged template needs no legal review and keeps every template item required.
+  const event=await use('교육·행사 참여 동의서',4,false);
+  assert.ok(event.length>0&&event.every(([,required])=>required));
   assert.equal(calls,0);
+  // An edited template is reviewed; the added item stays optional.
+  const edited=await use('교육·행사 참여 동의서',4);
+  assert.equal(calls,1);calls=0;
+  assert.deepEqual(edited.filter(([,required])=>!required).map(([name])=>name),['소속']);
   assert.equal(await page.evaluate(()=>state.groups.collect.period),'교육·행사 종료 후 1년');
   assert.equal(await page.locator('.preview-panel h2').textContent(),'문서 미리보기');
   assert.equal(await page.locator('[data-finish]').count(),1);

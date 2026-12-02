@@ -567,6 +567,8 @@ function grounds(){
 function syncGrounds(){
  const active=new Set(entries().map(({i})=>i.id));state.grounds=state.grounds.map(b=>({...b,ids:b.ids.filter(key=>active.has(key))})).filter(b=>b.ids.length);
  for(const {i} of entries())i.bases=state.grounds.filter(b=>b.ids.includes(i.id));
+ // An item the law requires to be processed (a legal basis is applied) is a required item.
+ for(const e of entries())if(e.key!=='marketing'&&!e.i.required&&LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)))changeRequired(e.i,true);
 }
 function saveGround(){
  const draft=state.groundDraft,rule=LawBasis.rules[draft?.basisCode];if(!rule)return;
@@ -815,6 +817,16 @@ function ensureOutputDefaults(){
  for(const row of refusalSections())if(state.refusals[row.k]===undefined||state.refusals[row.k]===legacyOptionalRefusal&&row.required==='선택')state.refusals[row.k]=defaultRefusal(row);
  state.outputDefaults=next;
 }
+// Step 4 lets people switch consent items between required and optional without going back to step 1.
+// Items processed under a legal basis are not listed: they need no consent, so required/optional does not apply.
+let consentRequiredOpen=false;
+function consentRequiredPanel(){
+ const rows=entries().filter(e=>e.key!=='marketing'&&!rnn(e.i.name)&&!LawBasis.notice(e.i.bases,lawContext(e),lawClassification(e.i)));
+ if(!rows.length)return '';
+ return `<details class="panel consent-required-panel" data-consent-required ${consentRequiredOpen?'open':''}><summary>동의 항목 필수·선택 변경 <span class="muted">(선택)</span></summary><p class="muted">동의를 받는 항목만 표시합니다. 선택 항목은 동의서에서 따로 동의를 받습니다.</p><div class="consent-required-list">${rows.map(e=>`<div class="consent-required-row"><span>${safe(e.i.name)}</span>${requiredSwitch(e.i,e.i.name)}</div>`).join('')}</div></details>`;
+}
+// Remember whether the panel is open, since each switch change redraws the step.
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-consent-required]'))consentRequiredOpen=e.target.open;},true);
 function output(){
  ensureOutputDefaults();
  const rows=hasConsent()?refusalSections():[];
@@ -822,6 +834,7 @@ function output(){
  return `<div class="output-layout"><div class="stack output-settings"><section class="panel stack output-setting"><h2 id="agency-heading">기관명${requiredMark}</h2><div class="field"><input data-path="agency" aria-labelledby="agency-heading" value="${safe(state.agency)}" required></div></section>${state.autoDraft?assistantDraftFields():''}
  ${hasConsent()?`<fieldset class="panel child-choice"><legend>만 14세 미만 아동 대상 여부${requiredMark}</legend><p class="muted">아동 대상이면 동의서에 법정대리인 동의·서명란을 추가합니다.</p><div class="actions"><label class="check"><input type="radio" name="child" required data-child value="yes" ${state.child?'checked':''}> 대상</label><label class="check"><input type="radio" name="child" required data-child value="no" ${state.child===false?'checked':''}> 대상 아님</label></div></fieldset>`:''}
  <section class="panel stack"><h2>동의 거부 시 불이익</h2>${rows.length?'<p class="muted">동의를 거부하거나 정보를 제공하지 않았을 때의 영향을 적어 주세요.</p>':''}${rows.length?rows.map(s=>field(sectionTitle(s)+(s.classification==='rnn'?' · 번호 미제공 시 안내':''),'refusals.'+s.k.replaceAll('.',':'),state.refusals[s.k],'해당하는 불이익 또는 안내 내용을 입력하세요.',true,true)).join(''):'<p class="not-applicable">동의를 받아 개인정보를 수집하지 않기 때문에 해당사항 없습니다.</p>'}</section>
+ ${consentRequiredPanel()}
 </div>
  <section class="panel preview-panel"><div class="panelhead"><h2>문서 미리보기</h2><div class="preview-edit-actions"><button data-toggle-document-edit aria-pressed="${documentEditing}">${documentEditing?'저장하기':'내용 직접 수정하기'}</button><button class="primary" data-finish ${docs?'':'disabled'}>완성하기</button></div></div><p class="notice" id="output-status" role="status"></p>${previewMarkup(docs||'<p>문서에 표시할 항목이 없습니다.</p>',documentEditing)}</section></div>`;
 }
@@ -1064,8 +1077,12 @@ quickForm.addEventListener('submit',async e=>{
  collect.purpose=quickPreview.querySelector('[data-quick-purpose]').value.trim();
  collect.period=quickPreview.querySelector('[data-quick-period]').value.trim();
  draft.quickNote=template.note||'';
- names.forEach(name=>add('collect',name,template.required===true,draft));
- const reviewItems=template.reviewRequired?collect.items.filter(i=>template.items.some(name=>standardItemName(name)===i.name)):[];
+ // The template's own items are always required; items the user adds keep the template's default.
+ const templateNames=new Set(template.items.map(standardItemName));
+ names.forEach(name=>add('collect',name,templateNames.has(name)||template.required===true,draft));
+ // Any change to the purpose, items or period gets a legal review, like the templates that always need one.
+ const edited=collect.purpose!==template.purpose.trim()||collect.period!==String(template.period??'').trim()||names.length!==templateNames.size||names.some(name=>!templateNames.has(name));
+ const reviewItems=template.reviewRequired?collect.items.filter(i=>templateNames.has(i.name)):edited?[...collect.items]:[];
  if(reviewItems.length||collect.items.some(i=>rnn(i.name))){
   quickApply.disabled=true;
   quickForm.elements.template.disabled=true;quickPreview.inert=true;
@@ -1091,6 +1108,10 @@ quickForm.addEventListener('submit',async e=>{
     if(waiting.length)draft.grounds.push({...proof,applicationPending:true,id:id(),bundleId,ids:waiting.map(i=>i.id),conditionsConfirmed:false,authorityConfirmed:false,specific:false,bundleSupplement:false});
    }
    residentChecks=plan.residentCheck?.status==='confirmed'?[]:(plan.residentCheck?.checks||[]);
+   // Items the user added follow the AI's required/optional judgment for this purpose; template items stay required.
+   const judged=new Map([...(plan.items||[]),...(plan.retainedItems||[]),...(plan.suggestedItems||[])].filter(i=>typeof i?.required==='boolean').map(i=>[standardItemName(i.name),i.required]));
+   for(const item of collect.items)if(!templateNames.has(item.name)&&!rnn(item.name)&&judged.has(item.name))item.required=judged.get(item.name);
+   collect.items=[...collect.items.filter(i=>i.required),...collect.items.filter(i=>!i.required)];
   }catch{
    // Leave unconfirmed items for legal review in the draft.
   }finally{

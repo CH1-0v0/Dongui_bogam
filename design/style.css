@@ -751,3 +751,11 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 /* Empty A4 sheet shown while the first PDF preview is built; same size as the rendered page. */
 .a4-placeholder-sheet{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:210/297;background:var(--white)}
 .a4-placeholder-sheet .review-spinner{width:22px;height:22px;opacity:.6}
+
+.consent-required-list{display:grid;gap:2px}
+.consent-required-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:2px}
+.consent-required-row:first-child{border-top:0}
+.consent-required-row span:first-child{overflow-wrap:anywhere}
+.consent-required-panel>summary{cursor:pointer;font-weight:700;font-size:17px}
+.consent-required-panel>summary .muted{font-weight:400;font-size:14px}
+.consent-required-panel[open]>summary{margin-bottom:8px}
