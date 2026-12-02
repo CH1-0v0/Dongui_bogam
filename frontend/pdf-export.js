@@ -93,13 +93,16 @@ export async function createPdf(body,tableGrid){
   }
   y-=after;
  }
- function table(element){
-  const heading=element.tHead?.rows[0];
-  const widths=Array.from(heading.cells,cell=>{
+ function tableWeights(heading){
+  return Array.from(heading.cells,cell=>{
    const text=nodeText(cell);
    const split=nodeText(heading.cells[0])==='구분';
    return text==='구분'?.32:text==='처리 방식'?.55:text==='개인정보 항목'?1.25:split&&text.includes('이용 목적')?1.23:1;
   });
+ }
+ function table(element){
+  const heading=element.tHead?.rows[0];
+  const widths=tableWeights(heading);
   const total=widths.reduce((sum,width)=>sum+width,0);
   const columns=widths.map(width=>contentWidth*width/total);
   const padding=5, leading=16;
@@ -216,7 +219,7 @@ export async function createPdf(body,tableGrid){
    // Consent questions form one bordered two-column box: question | □ 동의 □ 미동의.
    else if(node.matches('.doc-choice')){
     const [question,choices]=Array.from(node.children,nodeText);
-    const first=!node.previousElementSibling,last=!node.nextElementSibling,answer=150,pad=6,size=11,leading=size*1.5;
+    const first=!node.previousElementSibling,last=!node.nextElementSibling,answer=(()=>{const weights=tableWeights(node.closest('.doc-category').querySelector('thead tr'));return contentWidth*weights.at(-1)/weights.reduce((a,b)=>a+b,0);})(),pad=6,size=11,leading=size*1.5;
     const lines=wrapText(question,regular,size,contentWidth-answer-2*pad),rowHeight=lines.length*leading+2*pad-4;
     if(first)y-=4;
     room(rowHeight);

@@ -782,7 +782,21 @@ function previewMarkup(html,editing=false){
 
 let a4PreviewVersion=0,a4PreviewTimer,pdfViewer,a4PreviewCache,a4PreviewPage=1;
 const warmPdfPreview=()=>{import('./pdf-export.js').then(m=>m.preparePdf()).catch(()=>{});pdfViewer??=import('./export-assets/pdfjs.min.js').catch(error=>{pdfViewer=null;throw error;});pdfViewer.catch(()=>{});};
+let consentDividerObserver;
+function alignConsentDividers(){
+ consentDividerObserver?.disconnect();
+ consentDividerObserver=new ResizeObserver(()=>{
+  for(const category of document.querySelectorAll('#preview-docs .doc-category')){
+   const table=category.querySelector('.doc-table'),last=table?.querySelector('thead th:last-child');
+   if(!last||!table.getBoundingClientRect().width)continue;
+   const answer=last.getBoundingClientRect().width;
+   for(const choice of category.querySelectorAll('.doc-choice'))choice.style.gridTemplateColumns=`minmax(0,1fr) ${answer}px`;
+  }
+ });
+ for(const table of document.querySelectorAll('#preview-docs .doc-category .doc-table'))consentDividerObserver.observe(table);
+}
 function scheduleA4Preview(){
+ alignConsentDividers();
  clearTimeout(a4PreviewTimer);const version=++a4PreviewVersion;
  const frame=document.querySelector('.a4-document-frame'),status=document.querySelector('.a4-preview-status');
  if(!frame||step===4&&documentEditing)return;
@@ -1641,13 +1655,17 @@ function documentTableGrid(table){
 }
 
 // Values below use HWPUNIT (1/100 pt). The width matches the A4 template's text area.
-function hwpxTable(table,paragraph,nextId,preview,cellRenderer){
- const rows=[...table.rows],width=48189,rowHeight=2500;
+function hwpxColumnWidths(table){
+ const rows=[...table.rows],width=48189;
  const split=rows[0].cells[0]?.textContent.trim()==='구분';
  const weights=[...rows[0].cells].map(cell=>{const text=cell.textContent.trim();return split?(text==='구분'?.32:text==='개인정보 항목'?1.25:text.includes('이용 목적')?1.23:1):text==='처리 방식'?.32:1;});
  const total=weights.reduce((sum,weight)=>sum+weight,0);
  const widths=weights.map(weight=>Math.floor(width*weight/total));
  widths[widths.length-1]+=width-widths.reduce((sum,part)=>sum+part,0);
+ return widths;
+}
+function hwpxTable(table,paragraph,nextId,preview,cellRenderer){
+ const rows=[...table.rows],width=48189,rowHeight=2500,widths=hwpxColumnWidths(table);
  const id=nextId();
  const cells=documentTableGrid(table).map((row,rowIndex)=>{
   const header=rowIndex===0;
@@ -1703,10 +1721,10 @@ async function createHwpx(body){
   }
   visit(cell);return lines.map(parts=>richParagraph(parts.join('')||run('',0),tableCenter)).join('');
  };
- const choiceTable=rows=>{
-  const widths=[34189,14000],rowHeight=1800;
-  const cells=rows.map((texts,row)=>'<hp:tr>'+texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableCenter,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="${row}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="${rowHeight}"/><hp:cellMargin left="510" right="510" top="200" bottom="200"/></hp:tc>`).join('')+'</hp:tr>').join('');
-  return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="2" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="${rowHeight*rows.length}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="510" right="510" top="200" bottom="200"/>${cells}</hp:tbl></hp:run></hp:p>`;
+ const choiceTable=(rows,table)=>{
+  const answer=hwpxColumnWidths(table).at(-1),widths=[48189-answer,answer],rowHeight=2083; // Add approximately 1 mm to each consent row.
+  const cells=rows.map((texts,row)=>'<hp:tr>'+texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableCenter,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="${row}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="${rowHeight}"/><hp:cellMargin left="510" right="510" top="342" bottom="341"/></hp:tc>`).join('')+'</hp:tr>').join('');
+  return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="${rows.length}" colCnt="2" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="${rowHeight*rows.length}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="510" right="510" top="342" bottom="341"/>${cells}</hp:tbl></hp:run></hp:p>`;
  };
  const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="600" right="600" top="400" bottom="400"/><hp:tr><hp:tc name="" header="0" hasMargin="1" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
  const paragraphs=documents.flatMap(doc=>{let previous=null;const noticeContent=[];return [...doc.querySelectorAll('h1,h3,table,p')].flatMap(node=>{
@@ -1719,7 +1737,7 @@ async function createHwpx(body){
     if(node.previousElementSibling?.matches('.doc-choice'))return [];
     const rows=[...node.parentElement.querySelectorAll('.doc-choice')].map(choice=>[...choice.children].map(child=>child.textContent));
     for(const [question,choices] of rows)preview.push(question+' '+choices);
-    return finish(choiceTable(rows));
+    return finish(choiceTable(rows,section.querySelector('.doc-table')));
    }
    const line=node.querySelector('.signature-line');
    if(line){
@@ -1731,7 +1749,7 @@ async function createHwpx(body){
    const note=node.matches('.doc-note');
    const text=node.matches('.doc-choice')?[...node.children].map(child=>child.textContent).join('   '):node.textContent;
    const align=title||node.matches('.doc-agency')?20:note?21:node.closest('.sign')?23:node.matches('.doc-marketing')?marketingLine:0;
-   const style=title?5:node.matches('.doc-agency')?agencyStyle:node.matches('.doc-marketing')?marketingStyle:node.matches('h3')?7:0;
+   const style=title?5:node.matches('.doc-agency')?agencyStyle:node.matches('.doc-marketing')?marketingStyle:node.matches('.guardian-heading')?9:node.matches('h3')?7:0;
    return finish(text.split(/\r?\n/).map(line=>{preview.push(line);return paragraph(line,align,style);}));
   });});
  if(!paragraphs.length)throw new Error('No document to export');
