@@ -1356,7 +1356,7 @@ document.addEventListener('click',e=>{
   refreshItemRiskBadges();
   if(basicsChecked)showBasicsIssues();
  }
- if('quickCreate' in d)openQuickCreate();
+ if('quickCreate' in d||'navQuick' in d)openQuickCreate();
  if(d.quickMethod)showQuickMethod(d.quickMethod);
  if('go' in d)go(Number(d.go));
  if(d.add){
