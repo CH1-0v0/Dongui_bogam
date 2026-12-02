@@ -55,7 +55,7 @@ else:
     all_text=''.join(''.join(p.get_text().split()) for p in pdf)
     assert all_text.count('동의하십니까?')==7
     assert '목적외이용에동의하십니까?' in all_text and '목적외제3자제공에동의하십니까?' in all_text
-    assert '홍보또는마케팅관련연락을받는것에동의하십니까?' in all_text
+    assert '[선택]홍보또는마케팅관련개인정보의수집·이용에동의하십니까?' in all_text
     assert '[필수]일반개인정보의수집·이용에동의하십니까?' in all_text
     assert '[선택]일반개인정보의수집·이용에동의하십니까?' in all_text
     for index, page in enumerate(pdf):
@@ -70,3 +70,19 @@ else:
     assert '목적외제3자제공' in all_text
     pdf[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save('.test-output/final-pdf-first.png')
     print('PASS A4 multi-page PDF retains all seven scope-specific choices and combined general table')
+
+assert '동의서' in text(children[0]) and children[0].find('.//p:secPr',ns) is not None
+for prop in head.findall('.//h:paraPr',ns):
+    if any(m.get('value')=='-1151' for m in prop.findall('.//{http://www.hancom.co.kr/hwpml/2011/core}intent')):
+        assert all(m.get('value')=='0' for m in prop.findall('.//{http://www.hancom.co.kr/hwpml/2011/core}left'))
+for table in body.findall('.//p:tbl',ns):
+    if table.get('colCnt')!='2': continue
+    for row in table.findall('p:tr',ns):
+        cells=row.findall('p:tc',ns)
+        if len(cells)!=2 or '□ 동의' not in text(cells[1]): continue
+        prop=head.find(f'.//h:paraPr[@id="{cells[1].find(".//p:p",ns).get("paraPrIDRef")}"]',ns)
+        assert prop.find('h:align',ns).get('horizontal')=='CENTER'
+        assert cells[1].find('p:subList',ns).get('vertAlign')=='CENTER'
+assert '홍보 또는 마케팅 관련 개인정보(선택)' in text(body)
+assert any(text(q)=='▶ [선택] 홍보 또는 마케팅 관련 개인정보의 수집·이용에 동의하십니까?' for q in questions)
+print('PASS HWPX title starts immediately, refusal notes have no left margin, consent cells centered, exact marketing text')
