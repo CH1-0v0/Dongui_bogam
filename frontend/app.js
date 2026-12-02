@@ -1676,7 +1676,13 @@ async function createHwpx(body){
  const paraIds=[...header.matchAll(/<hh:paraPr id="(\d+)"/g)].map(m=>Number(m[1]));
  const tableCenter=Math.max(...paraIds)+1,tableLeft=tableCenter+1,tableRight=tableCenter+2;
  const tableParagraphs=[[20,tableCenter],[21,tableLeft],[23,tableRight]].map(([base,id])=>header.match(new RegExp('<hh:paraPr id="'+base+'"[\\s\\S]*?<\\/hh:paraPr>'))[0].replace('id="'+base+'"','id="'+id+'"').replace(/<hh:lineSpacing[^>]*\/>/g,'<hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/>')).join('');
- header=header.replace(/(<hh:paraProperties itemCnt=")(\d+)(")/,(_,a,n,b)=>a+(Number(n)+3)+b).replace('</hh:paraProperties>',tableParagraphs+'</hh:paraProperties>');
+ // Consent sections stay on one page like the preview: their paragraphs keep with the next one,
+ // and the marketing contact line is indented as in the preview.
+ const keepBody=tableCenter+3,keepNote=tableCenter+4,marketingLine=tableCenter+5;
+ const shape=(base,id,edit)=>edit(header.match(new RegExp('<hh:paraPr id="'+base+'"[\\s\\S]*?<\\/hh:paraPr>'))[0].replace('id="'+base+'"','id="'+id+'"'));
+ const keep=xml=>xml.replace('keepWithNext="0"','keepWithNext="1"');
+ const extraParagraphs=shape(0,keepBody,keep)+shape(21,keepNote,keep)+shape(0,marketingLine,xml=>keep(xml).replace(/<hc:left value="0"/g,'<hc:left value="1100"'));
+ header=header.replace(/(<hh:paraProperties itemCnt=")(\d+)(")/,(_,a,n,b)=>a+(Number(n)+6)+b).replace('</hh:paraProperties>',tableParagraphs+extraParagraphs+'</hh:paraProperties>');
  const charIds=[...header.matchAll(/<hh:charPr id="(\d+)"/g)].map(m=>Number(m[1]));
  const agencyStyle=Math.max(...charIds)+1,whiteUnderlineStyle=agencyStyle+1,marketingStyle=agencyStyle+2;
  const agencyBase=header.match(/<hh:charPr id="7"[\s\S]*?<\/hh:charPr>/)[0],underlineBase=header.match(/<hh:charPr id="8"[\s\S]*?<\/hh:charPr>/)[0];
@@ -1697,15 +1703,17 @@ async function createHwpx(body){
   const cells=texts.map((text,column)=>`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraph(text,column===0?tableLeft:tableRight,column===0?0:9)}</hp:subList><hp:cellAddr colAddr="${column}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[column]}" height="1800"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc>`).join('');
   return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="1" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="1800" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr>${cells}</hp:tr></hp:tbl></hp:run></hp:p>`;
  };
- const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr><hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
+ const noticeFrame=content=>`<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:tbl id="${nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="3" noAdjust="0"><hp:sz width="48189" widthRelTo="ABSOLUTE" height="2500" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="600" right="600" top="400" bottom="400"/><hp:tr><hp:tc name="" header="0" hasMargin="1" protect="0" editable="0" dirty="1" borderFillIDRef="3"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${content.join('')}</hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="48189" height="2500"/><hp:cellMargin left="0" right="0" top="0" bottom="0"/></hp:tc></hp:tr></hp:tbl></hp:run></hp:p>`;
  const paragraphs=documents.flatMap(doc=>{let previous=null;const noticeContent=[];return [...doc.querySelectorAll('h1,h3,table,p')].flatMap(node=>{
    const gap=(node.matches('h3,.guardian-heading,.sign > p:first-child,.doc-agency')&&previous&&!previous.matches('.doc-intro'))?[paragraph('',0,0),...(node.matches('.doc-agency')?[paragraph('',0,0)]:[])]:[];previous=node;
-   const finish=content=>{const result=[...(node.matches('.doc-notice-heading')?[]:gap),...(Array.isArray(content)?content:[content]),...(node.matches('h1,.doc-intro,.signature-date')?[paragraph('',0,0)]:[])];if(node.closest('.notice-section')){noticeContent.push(...result);return [];}if(noticeContent.length){const frame=noticeFrame(noticeContent);noticeContent.length=0;return [frame,...result];}return result;};
+   const section=node.closest('.doc-category'),lastChoice=section&&[...section.querySelectorAll('.doc-choice')].at(-1)===node;
+   const keepTogether=xml=>section&&!lastChoice?xml.replace(/^(<hp:p [^>]*?)paraPrIDRef="0"/,'$1paraPrIDRef="'+keepBody+'"').replace(/^(<hp:p [^>]*?)paraPrIDRef="21"/,'$1paraPrIDRef="'+keepNote+'"'):xml;
+   const finish=content=>{const result=[...(node.matches('.doc-notice-heading')?[]:gap),...(Array.isArray(content)?content:[content]).map(keepTogether),...(node.matches('h1,.doc-intro,.signature-date')?[paragraph('',0,0)]:[])];if(node.closest('.notice-section')){noticeContent.push(...result);return [];}if(noticeContent.length){const frame=noticeFrame(noticeContent);noticeContent.length=0;return [frame,...result];}return result;};
    if(node.matches('table'))return finish(hwpxTable(node,paragraph,nextId,preview,cellRenderer));
    if(node.matches('.doc-choice')){
     const [question,choices]=[...node.children].map(child=>child.textContent);
     preview.push(question+' '+choices);
-    return finish(choiceTable(question,choices));
+    return finish(choiceTable(' '+question,choices));
    }
    const line=node.querySelector('.signature-line');
    if(line){
@@ -1716,7 +1724,7 @@ async function createHwpx(body){
    const title=node.matches('h1');
    const note=node.matches('.doc-note');
    const text=node.matches('.doc-choice')?[...node.children].map(child=>child.textContent).join('   '):node.textContent;
-   const align=title||node.matches('.doc-agency')?20:note?21:node.closest('.sign')?23:0;
+   const align=title||node.matches('.doc-agency')?20:note?21:node.closest('.sign')?23:node.matches('.doc-marketing')?marketingLine:0;
    const style=title?5:node.matches('.doc-agency')?agencyStyle:node.matches('.doc-marketing')?marketingStyle:node.matches('h3')?7:0;
    return finish(text.split(/\r?\n/).map(line=>{preview.push(line);return paragraph(line,align,style);}));
   });});
