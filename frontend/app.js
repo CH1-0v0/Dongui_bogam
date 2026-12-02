@@ -901,7 +901,8 @@ function reviewDocument(){
   if(s.key==='provide')checks[checks.findIndex(c=>c[0]==='수집·이용 목적')][0]='제공받는 자의 이용 목적';
   checks.push(['독립된 동의·미동의 선택란',choice.includes('□ 동의')&&choice.includes('□ 미동의')]);
   if(s.key==='marketing')checks.push(['홍보·판매 권유 연락 사실',Boolean(scope?.querySelector('.doc-marketing')?.textContent.trim())]);
-  checks.push(['동의란의 개인정보 구분명 표시',choice.includes(documentCategory(s))]);
+  // The marketing question names it as '홍보 또는 마케팅 관련 연락' rather than repeating the full heading.
+  checks.push(['동의란의 개인정보 구분명 표시',choice.includes(s.key==='marketing'?'홍보 또는 마케팅 관련':documentCategory(s))]);
   return {title:documentCategory(s),checks};
  });
  const items=[

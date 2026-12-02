@@ -7,7 +7,8 @@ const plan={agency:'',purpose:'합성 행사 운영',shortPurpose:'행사',recip
 await p.route('**/api/status',r=>r.fulfill({json:{app:'dongui',apiVersion:8,aiConfigured:true,lawConfigured:true,csrfToken:'synthetic'}}));
 let body,turn=0;await p.route('**/api/work/plan',r=>{body=r.request().postDataJSON();turn++;r.fulfill({json:turn===1?{...plan,checkedAt:Date.now()}:{...plan,questions:[],optionalPeriod:'동의 철회 시까지',optionalOrigin:{purpose:'user',period:'user'},checkedAt:Date.now()}});});
 await p.goto(base);await p.locator('[data-quick-create]').first().click();await p.locator('[data-quick-method=\"ai\"]').click();await p.locator('[data-work-home] textarea').fill('합성 행사를 운영합니다.');await p.locator('[data-work-home] [type=submit]').click();await p.locator('[data-work-continue]').waitFor();
-const summary=()=>p.locator('.work-summary .work-fields').innerText();assert.doesNotMatch(await summary(),/선택 항목/,'same purpose/period is not shown');
+// The summary panel starts folded; open it before reading.
+ const summary=async()=>{await p.locator('.work-summary').evaluate(d=>{d.open=true;});return p.locator('.work-summary .work-fields').innerText();};assert.doesNotMatch(await summary(),/선택 항목/,'same purpose/period is not shown');
 await p.locator('[data-work-choice="O"][data-work-choice-kind="optionalPurpose"]').click();await p.locator('[data-work-choice="X"][data-work-choice-kind="optionalPeriod"]').click();
 const box=p.locator('[data-work-detail="optionalPeriod"]');assert.ok(await box.evaluate(n=>n===document.activeElement));await box.fill('동의 철회 시까지');
 await p.locator('[data-work-reply] [type=submit]').click();await p.waitForFunction(()=>!document.querySelector('[aria-busy="true"]'));await p.waitForTimeout(300);
