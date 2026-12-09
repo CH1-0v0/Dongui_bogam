@@ -306,6 +306,8 @@ function saveDraft(){
 function scheduleDraftSave(){clearTimeout(draftSaveTimer);draftSaveTimer=setTimeout(saveDraft,300);}
 function clearSavedDraft(){clearTimeout(draftSaveTimer);lastDraftStep=1;try{sessionStorage.removeItem(draftStorageKey);}catch{}}
 let lastDraftStep=1;
+// The guide is its own screen; the work in progress stays saved and the header menus return to it.
+function openGuide(){closeItemMenus();step=-2;history.replaceState(null,'',location.pathname+location.search+'#guide');render();scrollTo(0,0);}
 function resumeDraft(){go(finalDocument?5:hasDraftChanges()?Math.max(1,Math.min(lastDraftStep,reached||1)):1);}
 function restoreDraft(){
  try{
@@ -973,7 +975,7 @@ function reviewDocument(){
    '아동 대상인 경우 법정대리인 서명란과 관계 기입란을 확인합니다.'],
   ['법적 근거와 동의 범위의 적정성','담당자 확인 필요',
    notices.length?'채택한 근거가 고지 항목에 실제로 적용되는지 확인해 주세요.':'동의가 필요한 처리 범위와 동의 방법이 적절한지 확인해 주세요.'],
-  ['첨부 안내서 작성 기준','반영','동의·고지 분리, 수집 항목의 개인정보 유형 구분, 처리 목적별 동의와 중요 내용 강조를 반영했습니다. 개별 업무의 적법성 판단은 담당자 확인이 필요합니다.']
+  ['개인정보 보호법 동의 고지 사항','반영','수집·이용 목적, 항목, 보유 및 이용 기간, 동의 거부 권리와 거부 시 불이익을 고지하고, 동의·고지 분리, 수집 항목의 개인정보 유형 구분, 처리 목적별 동의와 중요 내용 강조를 반영했습니다. 개별 업무의 적법성 판단은 담당자 확인이 필요합니다.']
  ];
  if(rows.some(row=>row.classification!=='general'||row.key==='extra'||row.g.outside)){
   items.splice(4,0,['특수 처리 요건','담당자 확인 필요','민감정보, 고유식별정보 또는 목적 외 이용·제공에 해당하는 항목의 처리 요건과 근거를 확인해 주세요.']);
@@ -1016,8 +1018,12 @@ function render(){
  const orderBefore=containerOrder();
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
- document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
+ document.querySelector('#workNav').toggleAttribute('aria-current',step!==0&&step!==-2);
+ document.querySelector('#guideNav').toggleAttribute('aria-current',step===-2);
+ // The guide keeps #guide in the address so a reload stays on it; any other screen drops it.
+ if(step!==-2&&location.hash.startsWith('#guide'))history.replaceState(null,'',location.pathname+location.search);
  if(step>=1&&step<=5)lastDraftStep=step;scheduleDraftSave();
+ if(step===-2){app.innerHTML=guidePage();observeGuide();return;}
  if(step===-1){app.innerHTML=assistantHTML();observeWorkChat();return;}
  if(!step){app.innerHTML=home();return;}
  if(step===5){app.innerHTML=finalPage();scheduleA4Preview();return;}
@@ -1465,7 +1471,7 @@ document.addEventListener('click',e=>{
  if(d.selectItem){const select=document.querySelector(`[data-item-preset="${d.selectItem}"]`);select.value=d.value;select.dispatchEvent(new Event('change',{bubbles:true}));}
 
  if('retryClassification' in d)checkSensitivity(true);
- if('guide' in d)document.querySelector('#guide').showModal();
+ if('guide' in d){openGuide();return;}
  if('start' in d){if(b.id==='workNav'){resumeDraft();return;}if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 삭제하고 처음부터 새 동의서를 만드시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 작성본·최종본도 삭제됩니다.'))return;startBlankConsent();return;}
  if(d.itemSuggestion){
   const input=b.closest('.item-row').querySelector('[data-name]');
@@ -1584,7 +1590,9 @@ function watchLocalPreview(){
 }
 restoreWorkSession();
 if(restoreDraft()&&step===0)step=lastDraftStep;
+if(location.hash.startsWith('#guide'))step=-2;
 render();
+if(step===-2&&location.hash.length>7)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 resumeWork();
 watchLocalPreview();
 
