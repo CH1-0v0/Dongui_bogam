@@ -1,0 +1,27 @@
+// 이용 안내 is one page (not a dialog): linked table of contents, all manual figures load, reference links at the bottom,
+// a reload keeps it, and leaving it drops #guide from the address.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3090';
+(async()=>{const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});try{
+ const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(base);assert.equal(await p.locator('dialog#guide').count(),0,'no guide dialog');
+ await p.locator('#guideNav').click();await p.locator('.guide-page').waitFor();
+ assert.equal(await p.locator('h1').innerText(),'이용 안내');assert.equal(await p.locator('#guideNav[aria-current]').count(),1);
+ assert.equal(await p.evaluate(()=>location.hash),'#guide');
+ const toc=await p.locator('.guide-toc a').evaluateAll(a=>a.map(x=>[x.textContent.trim(),x.getAttribute('href')]));
+ assert.deepEqual(toc.map(t=>t[1]),['#guide-ai','#guide-quick','#guide-write','#guide-final','#guide-refs']);
+ for(const [,href] of toc)assert.equal(await p.locator(href).count(),1,'target exists: '+href);
+ await p.locator('.guide-toc a[href="#guide-final"]').click();
+ assert.ok(Math.abs(await p.evaluate(()=>document.getElementById('guide-final').getBoundingClientRect().top))<40,'jumps to section 04');
+ await p.locator('#guide-ai a[href="#guide-final"]').waitFor({state:'attached'});
+ const figures=await p.evaluate(async()=>{const list=[...document.querySelectorAll('.guide-figure img')];list.forEach(i=>i.loading='eager');await Promise.all(list.map(i=>i.decode().catch(()=>{})));return {count:list.length,broken:list.filter(i=>!i.naturalWidth).length};});
+ assert.deepEqual(figures,{count:16,broken:0});
+ assert.deepEqual(await p.locator('#guide-refs .guide-links a').allInnerTexts(),['국가법령정보센터 · 개인정보 보호법 ↗','개인정보 처리 통합 안내서 ↗','의료기관 개인정보보호 가이드라인 ↗']);
+ await p.reload();await p.locator('.guide-page').waitFor();
+ await p.locator('footer [data-guide]').click();await p.locator('.guide-page').waitFor();
+ await p.locator('#homeNav').click();await p.locator('.guide-page').waitFor({state:'detached'});
+ assert.equal(await p.evaluate(()=>location.hash),'','leaving the guide drops #guide');
+ const deep=await browser.newPage({viewport:{width:390,height:844}});await deep.goto(base+'/#guide-quick');await deep.locator('.guide-page').waitFor();
+ assert.ok(Math.abs(await deep.evaluate(()=>document.getElementById('guide-quick').getBoundingClientRect().top))<40,'deep link opens the section');
+ assert.deepEqual(errors,[]);console.log('guide page ok');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

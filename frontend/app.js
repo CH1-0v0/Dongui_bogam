@@ -306,6 +306,8 @@ function saveDraft(){
 function scheduleDraftSave(){clearTimeout(draftSaveTimer);draftSaveTimer=setTimeout(saveDraft,300);}
 function clearSavedDraft(){clearTimeout(draftSaveTimer);lastDraftStep=1;try{sessionStorage.removeItem(draftStorageKey);}catch{}}
 let lastDraftStep=1;
+// The guide is its own screen; the work in progress stays saved and the header menus return to it.
+function openGuide(){closeItemMenus();step=-2;history.replaceState(null,'',location.pathname+location.search+'#guide');render();scrollTo(0,0);}
 function resumeDraft(){go(finalDocument?5:hasDraftChanges()?Math.max(1,Math.min(lastDraftStep,reached||1)):1);}
 function restoreDraft(){
  try{
@@ -1016,8 +1018,12 @@ function render(){
  const orderBefore=containerOrder();
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
- document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
+ document.querySelector('#workNav').toggleAttribute('aria-current',step!==0&&step!==-2);
+ document.querySelector('#guideNav').toggleAttribute('aria-current',step===-2);
+ // The guide keeps #guide in the address so a reload stays on it; any other screen drops it.
+ if(step!==-2&&location.hash.startsWith('#guide'))history.replaceState(null,'',location.pathname+location.search);
  if(step>=1&&step<=5)lastDraftStep=step;scheduleDraftSave();
+ if(step===-2){app.innerHTML=guidePage();return;}
  if(step===-1){app.innerHTML=assistantHTML();observeWorkChat();return;}
  if(!step){app.innerHTML=home();return;}
  if(step===5){app.innerHTML=finalPage();scheduleA4Preview();return;}
@@ -1465,7 +1471,7 @@ document.addEventListener('click',e=>{
  if(d.selectItem){const select=document.querySelector(`[data-item-preset="${d.selectItem}"]`);select.value=d.value;select.dispatchEvent(new Event('change',{bubbles:true}));}
 
  if('retryClassification' in d)checkSensitivity(true);
- if('guide' in d)document.querySelector('#guide').showModal();
+ if('guide' in d){openGuide();return;}
  if('start' in d){if(b.id==='workNav'){resumeDraft();return;}if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 삭제하고 처음부터 새 동의서를 만드시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 작성본·최종본도 삭제됩니다.'))return;startBlankConsent();return;}
  if(d.itemSuggestion){
   const input=b.closest('.item-row').querySelector('[data-name]');
@@ -1584,7 +1590,9 @@ function watchLocalPreview(){
 }
 restoreWorkSession();
 if(restoreDraft()&&step===0)step=lastDraftStep;
+if(location.hash.startsWith('#guide'))step=-2;
 render();
+if(step===-2&&location.hash.length>7)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 resumeWork();
 watchLocalPreview();
 
