@@ -875,7 +875,7 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .guide-page{max-width:920px;word-break:keep-all;font-size:16px;line-height:1.75}
 .guide-page[data-font="large"]{font-size:18px}
 .guide-page[data-font="xlarge"]{font-size:20px}
-.guide-title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;max-width:920px;padding-bottom:26px;margin-bottom:34px;border-bottom:2px solid var(--ink)}
+.guide-title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;max-width:920px;padding-bottom:26px;margin-bottom:34px;border-bottom:1px solid var(--line)}
 .guide-title h1{margin:0}
 .guide-font{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--white);font-size:14px}
 .guide-font>span{padding:0 8px 0 10px;color:var(--muted);font-weight:650}
