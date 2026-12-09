@@ -22,6 +22,21 @@ npx wrangler login --device --browser=false
 
 CLI가 출력한 공식 URL과 일회용 코드를 본인 브라우저에서 승인합니다. 계정 비밀번호·API 토큰을 채팅이나 Git 파일에 쓰지 마세요. 이 작업 환경에는 Cloudflare 인증·배포를 위한 `dash.cloudflare.com`, `api.cloudflare.com`, 로그인 화면의 `challenges.cloudflare.com` 접속 허용이 필요합니다. 설정 초안 저장과 실제 환경 적용은 별개입니다.
 
+## GitHub 링크 연결 자동 배포 (Workers Builds)
+
+Cloudflare 대시보드 → Workers & Pages → dongui-bogam → Settings → Builds에서 GitHub 저장소를 연결하면 API 토큰이나 GitHub Actions 없이 푸시마다 Cloudflare가 직접 빌드·배포합니다. 권장 설정:
+
+| 항목 | 값 |
+| --- | --- |
+| Git 저장소 | `CH1-0v0/Dongui_bogam` |
+| 프로덕션 브랜치 | `main` |
+| 루트 디렉터리 | `/` (비워 둠) |
+| 빌드 명령 | 비워 둠 |
+| 배포 명령 | `npx wrangler deploy` (기본값) |
+| 비프로덕션 브랜치 빌드 | 끔 (`preview_urls`가 false) |
+
+`wrangler.jsonc`의 `build.command`가 배포 직전에 `dist/`를 만들기 때문에 별도 빌드 명령이 필요 없습니다. Worker 이름은 `wrangler.jsonc`의 `name`(`dongui-bogam`)과 대시보드 Worker 이름이 같아야 빌드가 성공합니다. Node 버전은 `package.json`의 `engines`(22.13 이상)를 따릅니다. Secrets(`OPENROUTER_API_KEY`, `LAW_API_OC`)는 Worker 설정에 한 번 등록하면 자동 배포 후에도 유지됩니다. 빌드 결과는 대시보드의 Deployments와 GitHub 커밋의 Cloudflare 검사 항목에서 확인합니다.
+
 ## 배포 및 Secrets
 
 ```sh
