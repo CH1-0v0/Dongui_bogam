@@ -17,11 +17,11 @@ function guidePage(){
 <nav id="guide-toc" class="guide-section guide-toc" aria-labelledby="guide-toc-title">
  <h2 id="guide-toc-title" class="guide-heading">목차</h2>
  <ol>
-  <li><a href="#guide-ai"><span class="guide-no">01</span>AI로 동의서 작성</a><p>AI에게 업무를 설명하면 AI가 항목과 보유 및 이용기간, 법적 근거 등을 추천해줍니다.</p></li>
-  <li><a href="#guide-quick"><span class="guide-no">02</span>빠른 생성</a><p>교육·행사, 강사료·자문료, 진료 상담 등 자주 쓰는 양식에서 시작합니다.</p></li>
-  <li><a href="#guide-write"><span class="guide-no">03</span>동의서 작성</a><p>처리 목적과 항목을 입력한 뒤, 항목 분류와 법적 근거를 단계별로 입력하면 동의서를 양식에 맞게 생성해 줍니다.</p></li>
-  <li><a href="#guide-final"><span class="guide-no">04</span>문서 편집·최종 저장</a><p>01~03 과정으로 만든 동의서를 최종 수정하고, 저장하거나 인쇄합니다.</p></li>
-  <li><a href="#guide-refs"><span class="guide-no">–</span>참고 자료</a></li>
+  <li><a href="#guide-ai"><span class="guide-toc-head"><span class="guide-no">01</span>AI로 동의서 작성</span><span class="guide-toc-desc">AI에게 업무를 설명하면 AI가 항목과 보유 및 이용기간, 법적 근거 등을 추천해줍니다.</span></a></li>
+  <li><a href="#guide-quick"><span class="guide-toc-head"><span class="guide-no">02</span>빠른 생성</span><span class="guide-toc-desc">교육·행사, 강사료·자문료, 진료 상담 등 자주 쓰는 양식에서 시작합니다.</span></a></li>
+  <li><a href="#guide-write"><span class="guide-toc-head"><span class="guide-no">03</span>동의서 작성</span><span class="guide-toc-desc">처리 목적과 항목을 입력한 뒤, 항목 분류와 법적 근거를 단계별로 입력하면 동의서를 양식에 맞게 생성해 줍니다.</span></a></li>
+  <li><a href="#guide-final"><span class="guide-toc-head"><span class="guide-no">04</span>문서 편집·최종 저장</span><span class="guide-toc-desc">01~03 과정으로 만든 동의서를 최종 수정하고, 저장하거나 인쇄합니다.</span></a></li>
+  <li><a href="#guide-refs"><span class="guide-toc-head"><span class="guide-no">–</span>참고 자료</span></a></li>
  </ol>
 </nav>
 <section id="guide-ai" class="guide-section" aria-labelledby="guide-ai-title">
