@@ -867,3 +867,10 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .work-progress-row{display:flex;align-items:center;gap:10px}
 .work-progress-row .work-progress{flex:1}
 .work-progress-value{font-size:13px;font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+
+/* Final-page file saves: a green secondary tone from the site palette (--site-focus), distinct from the
+   white "문서 수정" and the black primary "즉시 인쇄". */
+:root{--site-accent:#4f6946;--site-accent-ink:#2c3d27;--site-accent-soft:#e4ecdc;--site-accent-soft-hover:#d3e0c8}
+.final-preview .actions.export [data-pdf],.final-preview .actions.export [data-hwpx]{background:var(--site-accent-soft);border-color:var(--site-accent);color:var(--site-accent-ink)}
+.final-preview .actions.export [data-pdf]:hover:not(:disabled),.final-preview .actions.export [data-hwpx]:hover:not(:disabled){background:var(--site-accent-soft-hover)}
+.final-preview .actions.export [data-pdf]:disabled,.final-preview .actions.export [data-hwpx]:disabled{opacity:.6}
