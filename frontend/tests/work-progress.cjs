@@ -12,7 +12,7 @@ const gate=()=>{let open;const wait=new Promise(r=>open=r);return {wait,open};};
  await p.route('**/api/work/plan',async r=>{const body=r.request().postDataJSON();plans.push({body,accept:r.request().headers().accept});await onPlan(r,body);});
  await p.route('**/api/work/status',async r=>{const body=r.request().postDataJSON();statuses.push(body);await onStatus(r,body);});
 
- // 1. Stages and a percentage only where progress is countable; a long stage says so.
+ // 1. Stages and an overall percentage that keeps rising; a long stage says so.
  let first=gate(),resume=gate();
  onPlan=async r=>{await first.wait;await r.fulfill(sse([['progress',{stage:'received',law:true}],['progress',{stage:'law',state:'start'}],['progress',{stage:'law',done:1,total:4}]]));};
  onStatus=async r=>{await resume.wait;await r.fulfill(sse([['progress',{stage:'draft',state:'start',law:true}],['result',plan('스트림으로 받은 첫 답변')]]));};
@@ -20,8 +20,10 @@ const gate=()=>{let open;const wait=new Promise(r=>open=r);return {wait,open};};
  await p.locator('[data-work-home] textarea').fill('합성 기관에서 교육 참여 신청과 출석 관리를 하고 싶습니다.');await p.locator('[data-work-home] [type=submit]').click();
  await p.locator('.work-wait').waitFor();
  assert.match(plans[0].accept,/text\/event-stream/);assert.match(plans[0].body.requestId,/^[0-9a-f-]{36}$/);
- assert.deepEqual(await p.locator('.work-steps li').allInnerTexts(),['요청 접수','초안 작성']);
- assert.equal(await p.locator('.work-progress.is-indeterminate').count(),1,'no percentage before progress can be measured');
+ assert.deepEqual(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .work-gauge-name').allInnerTexts(),['요청 접수','초안 작성'],'stage names sit inside the gauge');assert.equal(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .is-current .work-gauge-name').innerText(),'요청 접수');
+ const received=Number(await p.locator('.work-gauge').getAttribute('aria-valuenow'));assert.ok(received>=0&&received<=20,'request received: '+received);
+ assert.equal(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .work-gauge-value').innerText(),received+'%');
+ assert.equal(await p.locator('.work-wait p').count(),1,'only the gauge and one status line');
  await p.locator('[data-work-reply] textarea').fill('기다리면서 적는 질문');assert.equal(await p.locator('.work-send').isDisabled(),true);
  await p.evaluate(()=>{workSession.wait.stageSince-=60000;});await p.getByText('요청 접수가 평소보다 오래 걸리고 있어요.').waitFor();
  assert.equal(await p.locator('[data-work-reply] textarea').inputValue(),'기다리면서 적는 질문','typing survives progress updates');
@@ -29,9 +31,11 @@ const gate=()=>{let open;const wait=new Promise(r=>open=r);return {wait,open};};
  // 2. The stream drops: the bubble keeps the measured law step and says it is reconnecting with the same requestId.
  first.open();
  await p.getByText('연결이 끊겼어요. 다시 연결 중입니다…').waitFor();
- assert.deepEqual(await p.locator('.work-steps li').allInnerTexts(),['요청 접수','관련 법령 조회','초안 작성']);
- assert.equal(await p.locator('.work-steps [aria-current=step]').innerText(),'관련 법령 조회');
- assert.equal(await p.locator('.work-progress').getAttribute('aria-valuenow'),'25');assert.equal(await p.locator('.work-progress-value').innerText(),'25%');
+ assert.deepEqual(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .work-gauge-name').allInnerTexts(),['요청 접수','관련 법령 조회','초안 작성']);
+ assert.equal(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .is-current .work-gauge-name').innerText(),'관련 법령 조회');
+ assert.equal(await p.locator('.work-gauge').getAttribute('aria-valuenow'),'45');assert.equal(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .work-gauge-value').innerText(),'45%');assert.equal(await p.locator('.work-gauge').getAttribute('aria-valuetext'),'관련 법령 조회 중 45%');
+ // Unmeasured stages ease upward with time, never go backwards, and stop short of 100 until the answer arrives.
+ assert.deepEqual(await p.evaluate(()=>{const now=Date.now(),law={law:true,stageSince:now};const search=[0,10000,60000,600000].map(t=>workPercent({...law},'law',now+t));const w={law:true,stageSince:now,peak:0};const draft=[0,15000,45000,600000].map(t=>workPercent(w,'draft',now+t));w.stageSince=now+900000;const after=workPercent(w,'draft',now+600000);return {search,draft,after};}),{search:[20,27,38,40],draft:[60,74,87,95],after:95});
  await fs.mkdir('.test-output',{recursive:true});await p.locator('.work-chat').screenshot({path:'.test-output/work-progress-reconnecting.png'});
  for(let i=0;i<50&&!statuses.length;i++)await p.waitForTimeout(100);
  assert.equal(statuses[0].requestId,plans[0].body.requestId,'reconnect asks about the same request');

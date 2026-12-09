@@ -190,16 +190,27 @@ function assistantHTML(){
  const answered=s.log.some(m=>m.role==='assistant');
  return `<div class="trail"><button data-go="0">홈</button> / AI와 대화하며 작성</div><div class="title"><h1>업무를 함께 정리해요</h1><p>대화로 정리한 내용을 1~3단계에 채우고 문서 작성으로 이동합니다.</p></div><div class="work-ai-note" role="note"><span class="work-ai-note-icon" aria-hidden="true">!</span><p><strong>AI는 틀릴 수 있습니다.</strong><span>자동 입력된 항목·보유기간·법적 근거를 확인하고 수정해 주세요.</span></p></div><div class="work-layout ${s.summaryOpen&&answered?'work-layout-expanded':''}"><section class="panel work-chat" aria-label="업무 작성 대화" aria-busy="${s.busy}"><div class="work-stage"><span class="pill">작성 전 대화</span><strong>${s.phase==='more'?'추가 처리 확인':workBranchLabel(s)}</strong></div><div class="work-messages" role="log" tabindex="0" aria-label="작성 대화 기록" aria-live="polite" aria-relevant="additions">${turns}${s.busy?workWaitHTML(s):''}</div>${workReply(s,answered)}</section>${answered?workSummary(s):''}</div>`;
 }
+// One gauge for the whole request; the stage names sit inside it, in segments sized like their share of the bar.
+// Measured where the server reports counts (law articles checked); elsewhere it eases toward the end of the
+// stage's share with time, so it keeps rising, never goes back, and stops at 95 until the answer arrives.
+const workEase=(from,to,ms,tau)=>from+(to-from)*(1-Math.exp(-Math.max(0,ms)/tau));
+const workShares=law=>law?{received:[0,20],law:[20,60],draft:[60,100]}:{received:[0,25],draft:[25,100]};
+function workPercent(w,current,now){
+ const since=now-(w.stageSince||w.since||now),[from,to]=workShares(w.law)[current]||[0,20],span=to-from;let value;
+ if(current==='received')value=workEase(from,from+span*.8,since,3000);
+ else if(current==='law')value=w.total>0?from+span*(.5+.5*Math.min(w.done,w.total)/w.total):workEase(from,from+span*.5,since,25000);
+ else value=workEase(from,95,since,30000);
+ value=Math.max(w.peak||0,Math.min(95,Math.round(value)));w.peak=value;return value;
+}
 function workWaitHTML(s){
  const w=s.wait||{stage:'received',connection:'connecting'},now=Date.now();
- const stages=['received',...(w.law?['law']:[]),'draft'],current=stages.includes(w.stage)?w.stage:'received',index=stages.indexOf(current);
- const percent=current==='law'&&w.total>0?Math.min(99,Math.round(w.done/w.total*100)):null;
+ const shares=workShares(w.law),stages=Object.keys(shares),current=stages.includes(w.stage)?w.stage:'received',index=stages.indexOf(current);
+ const percent=workPercent(w,current,now);
  const reconnecting=w.connection==='reconnecting',slow=!reconnecting&&now-(w.stageSince||w.since||now)>workSlowAfter[current];
- const name=workStageNames[current];
  const status=reconnecting?'연결이 끊겼어요. 다시 연결 중입니다…':slow?`${{received:'요청 접수가',law:'법령 조회가',draft:'초안 작성이'}[current]} 평소보다 오래 걸리고 있어요.${w.lastBeat&&now-w.lastBeat<workSilenceLimit?' 서버와 연결은 유지되고 있어요.':''}`:current==='received'?'요청을 접수했어요.':current==='law'?'업무에 맞는 공식 법령 원문을 조회하고 있어요.'+(w.total?` (${Math.min(w.done,w.total)}/${w.total})`:''):'확인한 내용으로 초안을 작성하고 있어요.';
- return `<div class="work-message assistant work-wait ${reconnecting?'is-reconnecting':slow?'is-slow':''}" role="status"><strong>동의보감 AI</strong><ol class="work-steps" aria-label="답변 준비 단계">${stages.map((key,i)=>`<li class="${i<index?'is-done':i===index?'is-current':''}"${i===index?' aria-current="step"':''}>${workStageNames[key]}</li>`).join('')}</ol><div class="work-progress-row"><div class="work-progress${percent===null?' is-indeterminate':''}" role="progressbar" aria-label="${name} 진행"${percent===null?'':` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"`}><span${percent===null?'':` style="width:${Math.max(percent,4)}%"`}></span></div>${percent===null?'':`<b class="work-progress-value" aria-hidden="true">${percent}%</b>`}</div><p class="work-wait-status">${status}</p><p id="work-wait-note">기다리는 동안에도 다음 질문을 미리 적어 둘 수 있어요. 보내기는 답변이 끝난 뒤에 할 수 있습니다.</p></div>`;
+ const steps=extra=>`<ol class="work-gauge-steps${extra}" aria-hidden="true">${stages.map((key,i)=>`<li class="${i<index?'is-done':i===index?'is-current':''}" data-stage="${key}" style="flex-basis:${shares[key][1]-shares[key][0]}%"><span class="work-gauge-name">${workStageNames[key]}</span><span class="work-gauge-short">${{received:'접수',law:'법령 조회',draft:'초안 작성'}[key]}</span>${i===index?` <b class="work-gauge-value">${percent}%</b>`:''}</li>`).join('')}</ol>`;
+ return `<div class="work-message assistant work-wait ${reconnecting?'is-reconnecting':slow?'is-slow':''}" role="status"><strong>동의보감 AI</strong><div class="work-gauge" role="progressbar" aria-label="답변 준비 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${workStageNames[current]} 중 ${percent}%" style="--fill:${percent}%">${steps('')}${steps(' work-gauge-fill')}</div><p class="work-wait-status">${status}</p></div>`;
 }
-// Patch only the waiting bubble, so a reply being typed meanwhile keeps its focus and caret.
 function updateWorkWait(s){
  if(workSession!==s||!s.busy||step!==-1)return;
  const node=document.querySelector('.work-wait');if(!node)return;
