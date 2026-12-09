@@ -2,13 +2,13 @@
 // The table of contents links to each section; the reference links from the old dialog sit at the bottom.
 const guideSizes=[[1348,926],[1348,926],[1269,847],[1236,454],[1270,284],[1273,853],[1348,926],[1271,807],[1256,629],[1258,791],[1236,775],[1246,815],[1241,624],[1255,178],[1250,841],[1253,819]];
 function guideFigure(numbers,caption){
- const images=numbers.map(n=>{const file=`guide/figure-${String(n).padStart(2,'0')}.webp`,[w,h]=guideSizes[n-1];return `<a href="${file}" target="_blank" rel="noopener" aria-label="그림 ${n} 크게 보기 (새 창)"><img src="${file}" width="${w}" height="${h}" loading="lazy" decoding="async" alt=""></a>`;}).join('');
+ const images=numbers.map(n=>{const file=`guide/figure-${String(n).padStart(2,'0')}.webp`,[w,h]=guideSizes[n-1];return `<a href="${file}" data-guide-zoom="${n}" aria-label="그림 ${n} 크게 보기"><img src="${file}" width="${w}" height="${h}" loading="lazy" decoding="async" alt=""></a>`;}).join('');
  return `<figure class="guide-figure">${images}<figcaption>${caption}</figcaption></figure>`;
 }
 const guideTop='<p class="guide-top"><a href="#guide-toc">↑ 목차로</a></p>';
 function guidePage(){
- return `<div class="trail"><button data-go="0">홈</button> / 이용 안내</div><div class="title"><h1>이용 안내</h1></div>
-<article class="guide-page">
+ return `<div class="trail"><button data-go="0">홈</button> / 이용 안내</div><div class="title guide-title"><h1>이용 안내</h1><div class="guide-font" role="group" aria-label="글자 크기"><span aria-hidden="true">글자 크기</span>${guideFonts.map(([key,label])=>`<button type="button" data-guide-font="${key}" aria-pressed="${guideFont()===key}">${label}</button>`).join('')}</div></div>
+<article class="guide-page" data-font="${guideFont()}">
 <section id="guide-overview" class="guide-section" aria-labelledby="guide-overview-title">
  <h2 id="guide-overview-title" class="guide-heading">사이트 개요</h2>
  <p>업무를 설명해 AI로 개인정보 동의서 초안을 만들 수 있습니다. 자주 사용하는 준비된 양식을 불러오거나, 빈 양식에 직접 작성할 수도 있습니다.</p>
@@ -85,5 +85,23 @@ function guidePage(){
  </ul>
  ${guideTop}
 </section>
-</article>`;
+</article><dialog class="guide-viewer" aria-label="그림 크게 보기"><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="guide-viewer-close" aria-label="닫기">×</button></dialog>`;
 }
+
+// Text size for the guide, kept in this browser.
+const guideFonts=[['normal','기본'],['large','크게'],['xlarge','아주 크게']];
+function guideFont(){try{const v=localStorage.getItem('dongui-guide-font');return guideFonts.some(([k])=>k===v)?v:'normal';}catch{return 'normal';}}
+// Figures open in a viewer on the page; a click anywhere but the picture (or Esc, or ×) returns to the guide.
+document.addEventListener('click',e=>{
+ const font=e.target.closest('[data-guide-font]');
+ if(font){const key=font.dataset.guideFont;try{localStorage.setItem('dongui-guide-font',key);}catch{}document.querySelector('.guide-page')?.setAttribute('data-font',key);document.querySelectorAll('[data-guide-font]').forEach(b=>b.setAttribute('aria-pressed',String(b===font)));return;}
+ const zoom=e.target.closest('[data-guide-zoom]');
+ if(zoom){
+  e.preventDefault();const viewer=document.querySelector('.guide-viewer');if(!viewer)return;
+  const img=viewer.querySelector('img');img.src=zoom.getAttribute('href');img.alt='그림 '+zoom.dataset.guideZoom;
+  viewer.querySelector('figcaption').textContent=zoom.closest('figure')?.querySelector('figcaption')?.textContent||'';
+  viewer.showModal();viewer.querySelector('.guide-viewer-close').focus();return;
+ }
+ const viewer=e.target.closest('.guide-viewer');
+ if(viewer&&e.target.tagName!=='IMG')viewer.close();
+});

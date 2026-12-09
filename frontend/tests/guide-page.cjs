@@ -18,7 +18,21 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3090';
  const figures=await p.evaluate(async()=>{const list=[...document.querySelectorAll('.guide-figure img')];list.forEach(i=>i.loading='eager');await Promise.all(list.map(i=>i.decode().catch(()=>{})));return {count:list.length,broken:list.filter(i=>!i.naturalWidth).length};});
  assert.deepEqual(figures,{count:16,broken:0});
  assert.deepEqual(await p.locator('#guide-refs .guide-links a').allInnerTexts(),['국가법령정보센터 · 개인정보 보호법 ↗','개인정보 처리 통합 안내서 ↗','의료기관 개인정보보호 가이드라인 ↗']);
- await p.reload();await p.locator('.guide-page').waitFor();
+ // A figure opens in the viewer on this page (no new tab); clicking off the picture returns to the guide.
+ const pages=p.context().pages().length;
+ await p.locator('[data-guide-zoom="3"]').click();await p.locator('.guide-viewer[open]').waitFor();
+ assert.match(await p.locator('.guide-viewer img').getAttribute('src'),/figure-03\.webp$/);assert.match(await p.locator('.guide-viewer figcaption').innerText(),/그림 3/);
+ assert.equal(p.context().pages().length,pages,'no new tab');
+ await p.locator('.guide-viewer img').click();assert.equal(await p.locator('.guide-viewer[open]').count(),1,'clicking the picture keeps it open');
+ await p.mouse.click(20,450);await p.locator('.guide-viewer[open]').waitFor({state:'detached'});
+ await p.locator('[data-guide-zoom="5"]').click();await p.keyboard.press('Escape');await p.locator('.guide-viewer[open]').waitFor({state:'detached'});
+ // Text size: three settings, the choice is kept after a reload.
+ const size=()=>p.locator('.guide-page p').first().evaluate(n=>getComputedStyle(n).fontSize);
+ assert.equal(await size(),'16px');
+ await p.locator('[data-guide-font="xlarge"]').click();assert.equal(await size(),'20px');assert.equal(await p.locator('[data-guide-font="xlarge"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await p.locator('.guide-title').evaluate(n=>getComputedStyle(n).borderBottomStyle),'solid','a rule separates the title from the overview');
+ await p.reload();await p.locator('.guide-page').waitFor();assert.equal(await size(),'20px','text size kept');
+ await p.locator('[data-guide-font="normal"]').click();
  await p.locator('footer [data-guide]').click();await p.locator('.guide-page').waitFor();
  await p.locator('#homeNav').click();await p.locator('.guide-page').waitFor({state:'detached'});
  assert.equal(await p.evaluate(()=>location.hash),'','leaving the guide drops #guide');
