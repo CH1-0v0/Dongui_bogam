@@ -5,7 +5,7 @@ function guideFigure(numbers,caption){
  const images=numbers.map(n=>{const file=`guide/figure-${String(n).padStart(2,'0')}.webp`,[w,h]=guideSizes[n-1];return `<a href="${file}" data-guide-zoom="${n}" aria-label="그림 ${n} 크게 보기"><img src="${file}" width="${w}" height="${h}" loading="lazy" decoding="async" alt=""></a>`;}).join('');
  return `<figure class="guide-figure">${images}<figcaption>${caption}</figcaption></figure>`;
 }
-const guideTop='<p class="guide-top"><a href="#guide-toc">▲ 목차로</a></p>';
+const guideTop='<p class="guide-top"><a href="#guide-toc">↑ 목차로</a></p>';
 function guidePage(){
  return `<div class="trail"><button data-go="0">홈</button> / 이용 안내</div><div class="title guide-title"><h1>이용 안내</h1><div class="guide-font" role="group" aria-label="글자 크기"><span aria-hidden="true">글자 크기</span>${guideFonts.map(([key,label])=>`<button type="button" data-guide-font="${key}" aria-pressed="${guideFont()===key}">${label}</button>`).join('')}</div></div>
 <div class="guide-layout"><article class="guide-page" data-font="${guideFont()}">

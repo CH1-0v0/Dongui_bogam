@@ -911,7 +911,7 @@ ol.guide-sub{list-style:decimal}
 .guide-figure a:hover,.guide-figure a:focus-visible{border-color:var(--site-focus)}
 .guide-figure img{display:block;width:100%;height:auto}
 .guide-figure figcaption{font-size:.85em;color:var(--muted)}
-.guide-top a{text-decoration:none;font-weight:800}
+.guide-top a{font-weight:800}
 .guide-top{margin:12px 0 0!important;font-size:.9em;text-align:right}
 .guide-links{margin:0;padding-inline-start:1.3em}
 .guide-links li{margin:6px 0}
