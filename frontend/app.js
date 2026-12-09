@@ -1023,7 +1023,7 @@ function render(){
  // The guide keeps #guide in the address so a reload stays on it; any other screen drops it.
  if(step!==-2&&location.hash.startsWith('#guide'))history.replaceState(null,'',location.pathname+location.search);
  if(step>=1&&step<=5)lastDraftStep=step;scheduleDraftSave();
- if(step===-2){app.innerHTML=guidePage();return;}
+ if(step===-2){app.innerHTML=guidePage();observeGuide();return;}
  if(step===-1){app.innerHTML=assistantHTML();observeWorkChat();return;}
  if(!step){app.innerHTML=home();return;}
  if(step===5){app.innerHTML=finalPage();scheduleA4Preview();return;}

@@ -8,7 +8,7 @@ function guideFigure(numbers,caption){
 const guideTop='<p class="guide-top"><a href="#guide-toc">↑ 목차로</a></p>';
 function guidePage(){
  return `<div class="trail"><button data-go="0">홈</button> / 이용 안내</div><div class="title guide-title"><h1>이용 안내</h1><div class="guide-font" role="group" aria-label="글자 크기"><span aria-hidden="true">글자 크기</span>${guideFonts.map(([key,label])=>`<button type="button" data-guide-font="${key}" aria-pressed="${guideFont()===key}">${label}</button>`).join('')}</div></div>
-<article class="guide-page" data-font="${guideFont()}">
+<div class="guide-layout"><article class="guide-page" data-font="${guideFont()}">
 <section id="guide-overview" class="guide-section" aria-labelledby="guide-overview-title">
  <h2 id="guide-overview-title" class="guide-heading">사이트 개요</h2>
  <p>업무를 설명해 AI로 개인정보 동의서 초안을 만들 수 있습니다. 자주 사용하는 준비된 양식을 불러오거나, 빈 양식에 직접 작성할 수도 있습니다.</p>
@@ -85,7 +85,7 @@ function guidePage(){
  </ul>
  ${guideTop}
 </section>
-</article><dialog class="guide-viewer" aria-label="그림 크게 보기"><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="guide-viewer-close" aria-label="닫기">×</button></dialog>`;
+</article><aside class="guide-side"><nav aria-labelledby="guide-side-title"><p id="guide-side-title" class="guide-side-title">바로가기</p><ol>${guideSections.map(([id,no,label])=>`<li><a href="#${id}" data-guide-side="${id}"><span class="guide-no">${no}</span>${label}</a></li>`).join('')}</ol><p class="guide-side-top"><a href="#guide-overview">↑ 맨 위로</a></p></nav></aside></div><dialog class="guide-viewer" aria-label="그림 크게 보기"><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="guide-viewer-close" aria-label="닫기">×</button></dialog>`;
 }
 
 // Text size for the guide, kept in this browser.
@@ -105,3 +105,15 @@ document.addEventListener('click',e=>{
  const viewer=e.target.closest('.guide-viewer');
  if(viewer&&e.target.tagName!=='IMG')viewer.close();
 });
+
+// Side navigation: shows where the reader is and jumps to any section.
+const guideSections=[['guide-overview','·','사이트 개요'],['guide-toc','·','목차'],['guide-ai','01','AI로 동의서 작성'],['guide-quick','02','빠른 생성'],['guide-write','03','동의서 작성'],['guide-final','04','문서 편집·최종 저장'],['guide-refs','·','참고 자료']];
+let guideObserver=null;
+function observeGuide(){
+ guideObserver?.disconnect();
+ const links=new Map([...document.querySelectorAll('[data-guide-side]')].map(a=>[a.dataset.guideSide,a]));if(!links.size||!('IntersectionObserver' in window))return;
+ const visible=new Set();
+ const mark=()=>{const current=guideSections.map(([id])=>id).find(id=>visible.has(id));if(!current)return;for(const [id,a] of links)a.toggleAttribute('aria-current',id===current);if(current)links.get(current).setAttribute('aria-current','location');};
+ guideObserver=new IntersectionObserver(entries=>{for(const e of entries)e.isIntersecting?visible.add(e.target.id):visible.delete(e.target.id);mark();},{rootMargin:'-20% 0px -60% 0px'});
+ for(const id of links.keys()){const section=document.getElementById(id);if(section)guideObserver.observe(section);}
+}

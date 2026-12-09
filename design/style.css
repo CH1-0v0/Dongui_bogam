@@ -875,7 +875,7 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .guide-page{max-width:920px;word-break:keep-all;font-size:16px;line-height:1.75}
 .guide-page[data-font="large"]{font-size:18px}
 .guide-page[data-font="xlarge"]{font-size:20px}
-.guide-title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;max-width:920px;padding-bottom:26px;margin-bottom:34px;border-bottom:1px solid var(--line)}
+.guide-title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;padding-bottom:26px;margin-bottom:34px;border-bottom:1px solid var(--line)}
 .guide-title h1{margin:0}
 .guide-font{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--white);font-size:14px}
 .guide-font>span{padding:0 8px 0 10px;color:var(--muted);font-weight:650}
@@ -925,3 +925,14 @@ ol.guide-sub{list-style:decimal}
 .guide-viewer-close{position:fixed;top:16px;right:16px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1}
 .guide-viewer-close:hover{background:rgba(255,255,255,.3)}
 @media(max-width:640px){.guide-title{align-items:flex-start;flex-direction:column}.guide-viewer{padding:12px}}
+.guide-layout{display:grid;grid-template-columns:minmax(0,920px) minmax(220px,1fr);gap:clamp(28px,4vw,56px);align-items:start}
+.guide-side{position:sticky;top:24px;padding:18px 18px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);font-size:15px}
+.guide-side-title{margin:0 0 8px;font-weight:800;color:var(--site-focus)}
+.guide-side ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.guide-side a{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:650}
+.guide-side a:hover,.guide-side a:focus-visible{background:var(--wash);color:var(--ink)}
+.guide-side a[aria-current]{background:var(--wash);color:var(--ink);font-weight:800;box-shadow:inset 3px 0 var(--site-focus)}
+.guide-side .guide-no{min-width:20px;font-size:13px}
+.guide-side-top{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.guide-side-top a{display:inline;padding:0;color:var(--site-focus)}
+@media(max-width:1100px){.guide-layout{grid-template-columns:minmax(0,1fr)}.guide-side{display:none}}
