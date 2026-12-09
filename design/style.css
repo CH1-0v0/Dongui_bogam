@@ -853,7 +853,7 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .work-gauge-name{overflow:hidden;text-overflow:ellipsis}
 .work-gauge-steps .is-current{font-weight:800;color:var(--ink)}
 .work-gauge-value{font-variant-numeric:tabular-nums;font-weight:800}
-.work-gauge-fill{background:var(--site-primary,var(--blue));color:#fff;clip-path:inset(0 calc(100% - var(--fill)) 0 0);transition:clip-path .6s ease}
+.work-gauge-fill{background:var(--site-primary,var(--blue));color:#fff;clip-path:inset(0 calc(100% - var(--fill)) 0 0);transition:clip-path 1s linear}
 .work-gauge-fill .is-current{color:#fff}
 .work-gauge-fill li+li{box-shadow:inset 1px 0 #ffffff26}
 .work-gauge-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff2e,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:work-shine 1.8s linear infinite}

@@ -215,7 +215,15 @@ function updateWorkWait(s){
  if(workSession!==s||!s.busy||step!==-1)return;
  const node=document.querySelector('.work-wait');if(!node)return;
  const html=workWaitHTML(s);if(node.dataset.html===html)return;
- const template=document.createElement('template');template.innerHTML=html;const next=template.content.firstElementChild;next.dataset.html=html;node.replaceWith(next);
+ const template=document.createElement('template');template.innerHTML=html;const next=template.content.firstElementChild;next.dataset.html=html;workMorph(node,next);
+}
+// Patch the waiting bubble in place so the gauge's CSS transition and shine keep running between updates.
+function workMorph(from,to){
+ if(from.nodeType!==to.nodeType||from.nodeName!==to.nodeName||from.childNodes.length!==to.childNodes.length){from.replaceWith(to);return;}
+ if(from.nodeType===Node.TEXT_NODE){if(from.data!==to.data)from.data=to.data;return;}
+ for(const {name} of [...from.attributes])if(!to.hasAttribute(name))from.removeAttribute(name);
+ for(const {name,value} of [...to.attributes])if(from.getAttribute(name)!==value)from.setAttribute(name,value);
+ const targets=[...to.childNodes];[...from.childNodes].forEach((child,i)=>workMorph(child,targets[i]));
 }
 setInterval(()=>{if(workSession?.busy)updateWorkWait(workSession);},1000);
 const workChatResize=new ResizeObserver(([entry])=>{

@@ -24,6 +24,9 @@ const gate=()=>{let open;const wait=new Promise(r=>open=r);return {wait,open};};
  const received=Number(await p.locator('.work-gauge').getAttribute('aria-valuenow'));assert.ok(received>=0&&received<=20,'request received: '+received);
  assert.equal(await p.locator('.work-gauge-steps:not(.work-gauge-fill) .work-gauge-value').innerText(),received+'%');
  assert.equal(await p.locator('.work-wait p').count(),1,'only the gauge and one status line');
+ // Updates patch the same gauge (no re-created node), so its transition runs smoothly from one value to the next.
+ assert.equal(await p.evaluate(async()=>{const gauge=document.querySelector('.work-gauge');await new Promise(r=>setTimeout(r,2200));return document.querySelector('.work-gauge')===gauge&&gauge.isConnected;}),true,'the gauge element is kept between updates');
+ assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.work-gauge-fill')).transitionDuration),'1s');
  await p.locator('[data-work-reply] textarea').fill('기다리면서 적는 질문');assert.equal(await p.locator('.work-send').isDisabled(),true);
  await p.evaluate(()=>{workSession.wait.stageSince-=60000;});await p.getByText('요청 접수가 평소보다 오래 걸리고 있어요.').waitFor();
  assert.equal(await p.locator('[data-work-reply] textarea').inputValue(),'기다리면서 적는 질문','typing survives progress updates');
