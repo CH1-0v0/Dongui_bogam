@@ -1,11 +1,12 @@
 // Streamed work-plan requests (Server-Sent Events over a POST response).
 // - `progress` events carry the real processing stage; `heartbeat` events only prove the connection is alive,
 //   so the browser can tell "connected but waiting for the model or the law API" from "disconnected".
-// - Each request has a browser-made requestId. Its status and result are kept for 10 minutes, keyed by a hash of
+// - Each request has a browser-made requestId. Its status and result are kept for 3 minutes after it ends, keyed by a hash of
 //   the CSRF cookie and the requestId, so only the same browser can read them. A reconnecting browser follows the
 //   running request or collects the finished result; sending the same requestId again never runs the work twice.
 // Records live in this isolate's memory and, best effort, in this data center's Cache API. Nothing else is stored.
-export const jobTtl=600000;
+// A finished request's record is kept 3 minutes; a running one until its 10-minute deadline plus 3 minutes.
+export const jobTtl=180000;
 const heartbeatMs=10000,pollMs=5000,deadlineMs=600000;
 const jobs=new Map();
 const encoder=new TextEncoder();
@@ -20,7 +21,7 @@ const storeUrl=(origin,key)=>new Request(origin+'/__work-request/'+key);
 const snapshot=job=>({status:job.status,progress:job.progress,result:job.result,error:job.error});
 function persist(job,origin,ctx){
  const edge=globalThis.caches?.default;if(!edge)return;
- const put=edge.put(storeUrl(origin,job.key),new Response(JSON.stringify(snapshot(job)),{headers:{'Content-Type':'application/json','Cache-Control':'max-age='+jobTtl/1000}})).catch(()=>{});
+ const put=edge.put(storeUrl(origin,job.key),new Response(JSON.stringify(snapshot(job)),{headers:{'Content-Type':'application/json','Cache-Control':'max-age='+Math.ceil(((job.status==='running'?deadlineMs:0)+jobTtl)/1000)}})).catch(()=>{});
  ctx?.waitUntil?.(put);
 }
 export async function storedJob(key,origin){
@@ -28,13 +29,13 @@ export async function storedJob(key,origin){
  try{const response=await edge.match(storeUrl(origin,key));if(!response)return null;const value=await response.json();return ['running','done','error'].includes(value?.status)?value:null;}catch{return null;}
 }
 export const memoryJob=key=>{prune();return jobs.get(key)||null;};
-function prune(){const now=Date.now();for(const [key,job] of jobs)if(job.expires<now)jobs.delete(key);}
+function prune(){const now=Date.now();for(const [key,job] of jobs)if(job.status!=='running'&&job.expires<now)jobs.delete(key);}
 
 // run(emit) performs the work; errorBody(error) turns a failure into {error,status} for the browser.
 export function startJob({key,origin,ctx,run,errorBody}){
  prune();
  const existing=jobs.get(key);if(existing)return existing;
- const job={key,status:'running',progress:{stage:'received'},result:null,error:null,listeners:new Set(),expires:Date.now()+jobTtl};
+ const job={key,status:'running',progress:{stage:'received'},result:null,error:null,listeners:new Set(),expires:Date.now()+deadlineMs+jobTtl};
  jobs.set(key,job);
  const notify=(event,data)=>{for(const listener of [...job.listeners])listener(event,data);};
  const emit=event=>{
@@ -88,7 +89,7 @@ export function streamStored(key,origin,record,headers){
  return eventStream(headers,({send,close,onClose})=>{
   send('progress',record.progress);
   if(record.status!=='running'){finish(send,close,record);return;}
-  let last=JSON.stringify(record.progress),missing=0;const until=Date.now()+jobTtl;
+  let last=JSON.stringify(record.progress),missing=0;const until=Date.now()+deadlineMs+jobTtl;
   const tick=setInterval(async()=>{
    const current=await storedJob(key,origin);
    if(!current){if(++missing>=3||Date.now()>until){send('missing',{});close();}return;}

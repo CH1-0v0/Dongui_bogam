@@ -73,7 +73,7 @@ TEST_BASE_URL=http://127.0.0.1:8787 node frontend/tests/guideline-flow.cjs
 ## 운영 범위
 
 - Secrets는 요청 시 Worker에서만 읽고 공식 API로 전송합니다. OpenRouter에는 항목명·목적·공식 조문 등 검토에 필요한 데이터가 전송됩니다. 실제 개인의 식별값을 입력하지 마세요.
-- 공식 법령 응답만 Worker 메모리와 Cloudflare Cache API에서 재사용합니다. 검색 목록은 5분, MST로 버전이 지정된 본문은 1시간이며 한국 시간 날짜가 바뀌면 새 키를 사용합니다. 적용 직전에는 캐시를 우회합니다. 입력한 항목·완성 문서는 서버 저장소에 저장하지 않습니다. 업무 대화의 진행 표시·재연결을 위해 요청별 진행 단계와 AI 결과만 Worker 메모리와 Cache API에 10분간 둡니다([업무 대화 안내](work-assistant.md#답변-진행-표시와-재연결)).
+- 공식 법령 응답만 Worker 메모리와 Cloudflare Cache API에서 재사용합니다. 검색 목록은 5분, MST로 버전이 지정된 본문은 1시간이며 한국 시간 날짜가 바뀌면 새 키를 사용합니다. 적용 직전에는 캐시를 우회합니다. 입력한 항목·완성 문서는 서버 저장소에 저장하지 않습니다. 업무 대화의 진행 표시·재연결을 위해 요청별 진행 단계와 AI 결과만 Worker 메모리와 Cache API에 완료 후 3분간 둡니다([업무 대화 안내](work-assistant.md#답변-진행-표시와-재연결)).
 - CSRF는 HttpOnly·SameSite 쿠키와 요청 헤더를 대조하므로 isolate가 바뀌어도 유지됩니다. 다른 출처 요청은 차단하며 CORS를 열지 않습니다.
 - Cloudflare Rate Limiting binding으로 IP별 API 분당 60회, AI 분당 6회를 제한합니다. 이는 위치별 근사 제한이며 계정 전체의 지출 상한이 아닙니다. OpenRouter에도 예산·키 한도를 설정하세요.
 - 일반 로그 수집은 비활성화했습니다. 원문 요청 URL, OC, 키, 사용자 입력, upstream 오류 본문을 직접 기록하지 않습니다.

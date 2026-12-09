@@ -1,7 +1,7 @@
 // Streamed work plans: stage events, requestId recovery and single execution (synthetic work only).
 import test from 'node:test';import assert from 'node:assert/strict';
 import {workPlan} from '../cloudflare/assistant.mjs';
-import {jobKey,memoryJob,startJob,streamJob,validRequestId} from '../cloudflare/work-jobs.mjs';
+import {jobKey,jobTtl,memoryJob,startJob,streamJob,validRequestId} from '../cloudflare/work-jobs.mjs';
 import worker from '../cloudflare/worker.mjs';
 
 const source='[합성] 성명과 연락처를 기록하고 5년 동안 보존한다.';
@@ -53,4 +53,14 @@ test('a failed job reports an error event; unknown requests are reported missing
  const missing=await worker.fetch(req({requestId:'00000000-0000-4000-8000-0000000000ff'}),env);
  assert.equal(missing.status,200,'status checks do not count against the AI limit');assert.deepEqual(parse(await missing.text()).map(e=>e.event),['missing']);
  assert.equal((await worker.fetch(req({requestId:'bad'}),env)).status,400);
+});
+
+test('records are kept 3 minutes after a request ends, and a running request is never dropped early',async()=>{
+ assert.equal(jobTtl,180000);
+ const key=await jobKey('csrf','00000000-0000-4000-8000-000000000003'),c=ctx();let release;
+ const job=startJob({key,origin:'https://synthetic.test',ctx:c,errorBody,run:()=>new Promise(r=>release=r)});
+ job.expires=Date.now()-1;assert.equal(memoryJob(key),job,'running jobs stay until their deadline');
+ release({items:[],questions:[]});await Promise.all(c.tasks);
+ assert.ok(job.expires-Date.now()<=jobTtl&&job.expires-Date.now()>jobTtl-5000);
+ job.expires=Date.now()-1;assert.equal(memoryJob(key),null,'finished records are dropped after 3 minutes');
 });

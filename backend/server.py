@@ -27,13 +27,13 @@ import contextvars
 MCP_CONTEXT = contextvars.ContextVar('law_mcp', default=None)
 # Streamed work plans report their stage through this callback (see backend/work_assistant.py:progress).
 WORK_PROGRESS = contextvars.ContextVar('work_progress', default=None)
-WORK_JOB_TTL = 600
+WORK_JOB_TTL = 180  # a finished request's record is kept 3 minutes
 WORK_DEADLINE = 600
 WORK_HEARTBEAT = 10
 REQUEST_ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 
 class WorkJob:
-    """One streamed work-plan request: its stage, result and the listeners waiting on it, kept for 10 minutes."""
+    """One streamed work-plan request: its stage, result and the listeners waiting on it, kept 3 minutes after it ends."""
     def __init__(self, key):
         self.key, self.status, self.progress = key, 'running', {'stage': 'received'}
         self.result = self.error = None

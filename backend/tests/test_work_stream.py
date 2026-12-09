@@ -123,6 +123,16 @@ class WorkStreamTests(unittest.TestCase):
         self.assertIn('heartbeat', [e for e, _ in rows])
         self.assertEqual(rows[-1][0], 'result')
 
+    def test_finished_record_is_dropped_after_retention(self):
+        self.assertEqual(server.WORK_JOB_TTL, 180, 'finished requests are kept 3 minutes')
+        calls, plan = self.fake_plan()
+        rid = '00000000-0000-4000-8000-000000000005'
+        with patch.object(server, 'WORK_JOB_TTL', .3), patch.object(work_assistant, 'work_plan', plan):
+            self.assertEqual(events(self.post('/api/work/plan', {'business': '합성', 'requestId': rid})[2])[-1][0], 'result')
+            self.assertEqual(events(self.post('/api/work/status', {'requestId': rid})[2])[-1][0], 'result')
+            time.sleep(.5)
+            self.assertEqual(events(self.post('/api/work/status', {'requestId': rid})[2]), [('missing', {})])
+
 
 if __name__ == '__main__':
     unittest.main()
