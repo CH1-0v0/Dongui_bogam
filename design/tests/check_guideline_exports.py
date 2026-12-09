@@ -48,11 +48,11 @@ if shutil.which('pdftotext'):
     print('PASS PDF preserves separate notice before date/signatures and batches special fields once')
 
 try:
-    import fitz
+    import pdf_inspect
 except ImportError:
-    print('SKIP PDF span styling: PyMuPDF is unavailable')
+    print('SKIP PDF span styling: pdfplumber is unavailable')
 else:
-    spans=[span for page in fitz.open(out/'guideline-output.pdf') for block in page.get_text('dict')['blocks'] for line in block.get('lines',[]) for span in line['spans']]
+    with pdf_inspect.open_pdf(out/'guideline-output.pdf') as pdf:spans=pdf_inspect.spans(pdf)
     ordinary=next(span for span in spans if '성명' in span['text'])
     health=next(span for span in spans if '건강정보' in span['text'])
     assert ordinary['size'] < health['size'] and ordinary['color'] != health['color']

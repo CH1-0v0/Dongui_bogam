@@ -526,11 +526,9 @@ body{word-break:keep-all;overflow-wrap:break-word}.doc-table td,.doc-table th{wo
 .work-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}.work-chat{display:grid;gap:18px;min-width:0}.work-stage{display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}.work-messages{display:flex;flex-direction:column;gap:16px;max-height:55vh;overflow:auto;padding:4px}.work-message{padding:16px 18px;border-radius:12px;background:var(--soft);max-width:94%;overflow-wrap:anywhere}.work-message.user{align-self:flex-end;background:var(--wash);border:1px solid var(--line)}.work-message strong{font-size:13px;color:var(--blue-dark)}.work-message p{margin:6px 0 0;white-space:pre-wrap;line-height:1.8}.work-chat form{display:grid;gap:14px}.work-chat textarea{min-height:100px}.work-chat .actions{flex-wrap:wrap}.work-summary{position:sticky;top:18px}.work-summary section{margin-top:14px}.work-summary h3{font-size:16px;margin:0 0 8px}.work-summary ul{padding-left:20px}.work-summary p{overflow-wrap:anywhere}.work-summary .law-excerpt{font-size:13px}.auto-draft-fields summary{cursor:pointer;font-weight:700;min-height:36px}.auto-draft-fields fieldset{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:12px;margin-top:12px}.auto-draft-fields legend{font-weight:700}.work-next h2{font-size:19px}
 @media(max-width:820px){.work-layout{grid-template-columns:1fr}.work-summary{position:static}.work-messages{max-height:60vh}}
 @media(max-width:570px){.work-message{max-width:100%;padding:12px 14px}.work-chat{padding:16px}}
-.work-chat form .actions>[type=submit]{margin-inline-start:auto}
-.work-dots{display:inline-flex;gap:5px;vertical-align:middle;margin-right:6px}.work-dots i{width:7px;height:7px;background:var(--blue);border-radius:50%;animation:work-dot 1.2s ease-in-out infinite}.work-dots i:nth-child(2){animation-delay:.15s}.work-dots i:nth-child(3){animation-delay:.3s}@keyframes work-dot{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-4px)}}
+.work-chat form .actions>.work-create-consent{margin-inline-start:auto}
 .work-wait{border:1px solid var(--line)}.work-wait #work-wait-note{font-size:13px;color:var(--muted)}.work-chat textarea:disabled{background:var(--soft);border-style:dashed;cursor:wait}.work-chat button:disabled{cursor:wait}.work-questions{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:16px}.work-questions li{border-top:1px solid var(--line);padding-top:12px}.work-questions li>strong{font-size:15px;color:var(--blue-dark)}.work-questions li p{margin:5px 0 0}.work-resident{padding-top:14px;margin-top:16px;border-top:1px solid var(--line)}
 #quick-preview{display:grid;gap:14px}#quick-preview[hidden]{display:none}#quick-preview textarea{min-height:70px}.quick-create-form{max-height:80vh;overflow:auto;padding:6px}
-@media(prefers-reduced-motion:reduce){.work-dots i{animation:none;opacity:.8}}
 
 .work-item-details summary{cursor:pointer;font-weight:700;padding:10px 0}.output-setting{border:1px solid var(--line);border-radius:16px;padding:24px}.output-setting h2{margin:0 0 12px}.output-settings>.auto-draft-fields{padding:20px;border:1px solid var(--line);border-radius:16px;background:white}
 
@@ -832,3 +830,40 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .doc-table-split thead th:nth-last-child(3){width:32.9%}
 .doc-table-split thead th:nth-last-child(2){width:32.37%}
 .doc-table-split thead th:last-child{width:26.31%}
+
+/* Chat composer: one rounded box with the round send button inside its bottom-right corner. */
+.work-chat .work-composer{display:grid;border:1px solid var(--line);border-radius:22px;background:var(--white);box-shadow:0 2px 10px #15274312;padding:12px 12px 10px 18px;transition:border-color .15s,box-shadow .15s}
+.work-chat .work-composer:focus-within{border-color:var(--site-primary,var(--ink));box-shadow:0 2px 14px #1527431f}
+.work-chat .work-composer textarea{border:0;border-radius:0;padding:4px 0;min-height:64px;background:transparent;resize:none;box-shadow:none}
+.work-chat .work-composer textarea:focus{outline:none}
+.work-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.work-composer-hint{font-size:13px;font-weight:400}
+.work-chat .work-send{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%}
+.work-chat .work-send:disabled{opacity:.35;cursor:not-allowed}
+.work-chat .work-reply-actions:empty{display:none}
+.home-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px}
+.home-resume p{margin:0}
+
+/* Answer progress inside the AI bubble: stages, then a bar with a percentage only where it can be measured. */
+.work-steps{display:flex;flex-wrap:wrap;gap:4px 6px;list-style:none;margin:8px 0 10px;padding:0;font-size:13px;color:var(--muted)}
+.work-steps li{display:flex;align-items:center;gap:6px}
+.work-steps li+li::before{content:"→";color:#a6b2c4}
+.work-steps .is-done{color:var(--ink)}
+.work-steps .is-current{color:var(--site-primary,var(--ink));font-weight:800}
+.work-progress{position:relative;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.work-progress>span{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--site-primary,var(--blue));transition:width .4s ease}
+.work-progress>span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff59,transparent);animation:work-shine 1.6s linear infinite}
+.work-progress.is-indeterminate>span{width:34%;animation:work-slide 1.4s ease-in-out infinite}
+@keyframes work-slide{0%{left:-34%}100%{left:100%}}
+@keyframes work-shine{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.work-wait .work-wait-status{margin:8px 0 0}
+
+.work-wait.is-slow .work-wait-status{color:var(--warn)}
+.work-wait.is-reconnecting{border-color:#e5c37a;background:var(--warn-bg)}
+.work-wait.is-reconnecting .work-wait-status{color:var(--warn);font-weight:700}
+.work-wait.is-reconnecting .work-progress>span{animation-play-state:paused;opacity:.45}
+.work-error-title{margin:0 0 2px}
+@media(prefers-reduced-motion:reduce){.work-progress>span,.work-progress>span::after{animation:none}.work-progress.is-indeterminate>span{left:0;width:100%;opacity:.4}}
+.work-progress-row{display:flex;align-items:center;gap:10px}
+.work-progress-row .work-progress{flex:1}
+.work-progress-value{font-size:13px;font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}

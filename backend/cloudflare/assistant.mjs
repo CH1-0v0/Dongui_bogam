@@ -88,6 +88,8 @@ export function assistantInput(data){
  const flow=['collect','extra','provide'].includes(data.flow)?data.flow:type==='provide'?'provide':type==='outside'?'extra':'collect';
  return {business,type,flow,messages,manual,userText};
 }
+// Progress events for the streamed work plan; a plain JSON request has no listener.
+const progress=(api,event)=>{try{api.progress?.(event);}catch{}};
 export async function workPlan(api,data){
  const input=assistantInput(data),{business,type,flow,messages,manual,userText}=input;
  if(!api.env.OPENROUTER_API_KEY||!api.env.LAW_API_OC)throw new ApiError('AI 및 공식 법령 연결 설정을 확인해 주세요.',503);
@@ -115,7 +117,10 @@ export async function workPlan(api,data){
  const withholding=flow==='collect'&&type==='collect'&&new RegExp(defaults.paymentSignals).test(searchPurpose);
  const impliedWithholding=withholding&&!/주민(?:등록)?번호/.test(userText);
  const searchMode=discoveryMode(userText,context),started=Date.now(),timings={};let lap=started;const mark=name=>{const now=Date.now();timings[name]=now-lap;lap=now;};
- if(searchMode!=='consent'&&(!refs.length||data.refresh===true||needsNewWorkResearch(business,messages))){
+ const researching=searchMode!=='consent'&&(!refs.length||data.refresh===true||needsNewWorkResearch(business,messages));
+ progress(api,{stage:'received',law:researching||refs.length>0});
+ if(researching||refs.length)progress(api,{stage:'law',state:'start'});
+ if(researching){
   const research=searchMode==='profile'?{report:'',sources:[]}:await api.research(context);mark('research');
   const planned=await api.discover(context,research,{assistant:true,fast:searchMode==='profile'});mark('discover');
   researchMaterial=searchMode==='profile'?null:{report:clean(research.report,6000),sources:(research.sources||[]).slice(0,8).map(s=>({url:s.url,title:clean(s.title,200),excerpt:clean(s.excerpt,500)}))};
@@ -131,16 +136,19 @@ export async function workPlan(api,data){
  const refPriority=r=>{if(r.basisCode==='residentLaw')return withholding&&r.law==='국세기본법 시행령'&&r.article==='68'?0:identifierLaws.includes(r.law)?1:2;if(supplementCodes.includes(r.basisCode))return 5;return withholding&&r.law==='소득세법'&&defaults.fixedWithholdingArticles.includes(r.article)?3:4;};
  const verificationOrder=[...refs.entries()].sort((a,b)=>focusResident?refPriority(a[1])-refPriority(b[1]):a[0]-b[0]);
  const critical=new Set(focusResident?[verificationOrder.find(([,r])=>r.basisCode==='residentLaw')?.[0],verificationOrder.find(([,r])=>!['residentLaw','sensitiveLaw','uniqueLaw'].includes(r.basisCode))?.[0]].filter(Number.isInteger):[]);
- for(const [index,ref] of verificationOrder){if(api.calls+api.cacheOperations>=(critical.has(index)?40:34)){failures.push({law:ref.law,reason:'request_budget'});continue;}try{let proof;try{proof=await api.verify(ref);}catch(error){if(error instanceof ApiError&&(ref.paragraph||ref.clause)&&/요청한 항|요청한 호|조·항·호 번호/.test(error.message)){const articleRef={...ref,paragraph:'',clause:''};proof=await api.verify(articleRef);refs[index]=articleRef;}else throw error;}sources.push({id:'S'+index,proof,text:proof.articleExcerpt||proof.paragraphExcerpt||proof.excerpt});}catch(e){if(!(e instanceof ApiError))throw e;failures.push({law:ref.law,reason:e.status>=500?'unavailable':'not_verified'});}}
+ let verified=0;
+ for(const [index,ref] of verificationOrder){progress(api,{stage:'law',done:verified++,total:verificationOrder.length});if(api.calls+api.cacheOperations>=(critical.has(index)?40:34)){failures.push({law:ref.law,reason:'request_budget'});continue;}try{let proof;try{proof=await api.verify(ref);}catch(error){if(error instanceof ApiError&&(ref.paragraph||ref.clause)&&/요청한 항|요청한 호|조·항·호 번호/.test(error.message)){const articleRef={...ref,paragraph:'',clause:''};proof=await api.verify(articleRef);refs[index]=articleRef;}else throw error;}sources.push({id:'S'+index,proof,text:proof.articleExcerpt||proof.paragraphExcerpt||proof.excerpt});}catch(e){if(!(e instanceof ApiError))throw e;failures.push({law:ref.law,reason:e.status>=500?'unavailable':'not_verified'});}}
  for(const source of [...sources])for(const [basisCode,pattern] of [['residentLaw',/주민등록번호/],['sensitiveLaw',/민감정보|건강에\s*관한\s*정보/]])if(!(api.calls+api.cacheOperations>=34)&&refs.length<8&&['법률','대통령령'].includes(source.proof.kind)&&pattern.test(source.text)&&!refs.some(r=>r.law===source.proof.law&&r.article===source.proof.article&&r.basisCode===basisCode)){
   const ref={law:source.proof.law,article:source.proof.article,paragraph:source.proof.paragraph||'',clause:source.proof.clause||'',basisCode,type};
   const index=refs.length;refs.push(ref);try{const proof=await api.verify(ref);sources.push({id:'S'+index,proof,text:proof.articleExcerpt||proof.excerpt});}catch(error){if(!(error instanceof ApiError))throw error;failures.push({law:ref.law,reason:error.status>=500?'unavailable':'not_verified'});}
  }
  mark('verify');
+ if(verificationOrder.length||researching)progress(api,{stage:'law',state:'end',done:verificationOrder.length,total:verificationOrder.length});
  if(!sources.length&&!previous.items.length&&!previous.period)refs=[];
  const checkpoint=async facts=>({evidenceRefs:refs,evidenceFacts:facts,evidenceToken:await signReview(api.env.OPENROUTER_API_KEY+':work-state-v2',await digest({business,type,flow,refs,facts}),86400000),evidenceExpiresAt:Date.now()+86400000});
  if(!sources.length&&failures.length&&(previous.items.length||previous.period))return {agency:manual.agency||'',purpose:business,shortPurpose:'',recipient:manual.recipient||'',items:[],period:'',periodOrigin:'',grounds:[],verifiedSources:[],retainedItems:previous.items.map(i=>({...i,classification:classification(i.name),origin:i.sourceId==='user'?'user':'law'})),retainedPeriod:previous.period?.value||'',incomplete:true,reply:'공식 원문을 재확인하지 못했습니다. 이전에 확인한 항목과 기간은 지우지 않고 보관했습니다.',questions:['잠시 후 근거를 다시 확인해 주세요. 항목을 다시 입력하실 필요는 없습니다.'],failures,residentCheck:{status:'unavailable',checks:['공식 원문 재확인 필요']},...await checkpoint(previous),checkedAt:0,legalChecked:false};
  const material={business,type,flow,messages,manual,businessFacts,research:researchMaterial,previousFacts:previous,sources:sources.map(s=>({id:s.id,cite:s.proof.cite,text:s.text.slice(0,11000)}))};
+ progress(api,{stage:'draft',state:'start'});
  const answer=await api.ai(policy.prompt,material,4500);mark('draft');
  if(!Array.isArray(answer.items)||answer.items.length>30||!answer.period||typeof answer.period!=='object'||Array.isArray(answer.period))throw new ApiError('업무 정리 응답을 읽지 못했습니다. 다시 시도하세요.',502);
  const supported=(value,claim)=>{const quote=clean(claim?.quote,1500),source=sources.find(s=>s.id===claim?.sourceId);return quote&&norm(quote).replaceAll('주민번호','주민등록번호').includes(norm(value).replaceAll('주민번호','주민등록번호'))&&(claim.sourceId==='user'?norm(userText).includes(norm(quote)):source&&norm(source.text).includes(norm(quote)));};

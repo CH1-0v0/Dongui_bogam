@@ -30,3 +30,20 @@ test('native Workers fetch supports AI and canonical law verification without cr
   const redirected=await mf.dispatchFetch('https://local.test/redirect');assert.equal(redirected.status,502);const {error}=await redirected.json();assert.match(error,/다른 주소/);assert.doesNotMatch(error,/synthetic-runtime|credentials-must-not/);assert.ok(requests.every(p=>/^(openrouter.ai|www.law.go.kr)\//.test(p)));
  }finally{await mf.dispose();}
 });
+
+test('workerd streams work-plan events and replays a finished request by requestId',async()=>{
+ // Wrap the real Worker so the rate-limit bindings exist; no API keys, so the job ends with a configuration error.
+ const bundle=buildSync({stdin:{contents:`import worker from './backend/cloudflare/worker.mjs';const limiter={limit:async()=>({success:true})};export default {fetch:(request,env,ctx)=>worker.fetch(request,{...env,API_LIMITER:limiter,AI_LIMITER:limiter},ctx)};`,resolveDir:process.cwd(),loader:'js'},bundle:true,format:'esm',platform:'browser',write:false}).outputFiles[0].text;
+ const mf=new Miniflare(convertV4MiniflareOptions({compatibilityDate:'2026-11-01',modules:true,script:bundle}));
+ try{
+  const base='http://synthetic.test',status=await mf.dispatchFetch(base+'/api/status'),{csrfToken}=await status.json(),cookie=status.headers.get('set-cookie').split(';')[0];
+  const post=(path,body)=>mf.dispatchFetch(base+path,{method:'POST',headers:{Cookie:cookie,'X-CSRF-Token':csrfToken,Origin:base,'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify(body)});
+  const events=async response=>(await response.text()).split('\n\n').filter(Boolean).map(block=>block.match(/^event: (.+)$/m)[1]);
+  const requestId='00000000-0000-4000-8000-0000000000aa';
+  const first=await post('/api/work/plan',{business:'합성 기관의 기록 업무',messages:[{role:'user',content:'합성 업무'}],requestId});
+  assert.match(first.headers.get('content-type'),/text\/event-stream/);
+  assert.deepEqual(await events(first),['progress','error']);
+  assert.deepEqual(await events(await post('/api/work/status',{requestId})),['progress','error'],'a reconnect gets the stored outcome');
+  assert.deepEqual(await events(await post('/api/work/status',{requestId:'00000000-0000-4000-8000-0000000000ab'})),['missing']);
+ }finally{await mf.dispose();}
+});

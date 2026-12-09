@@ -15,7 +15,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3007';
    return route.fulfill({json:{items:body.items.map(i=>({id:i.id,name:i.name,verdict:current==='general'?'general':'high',reason:'테스트: 사생활 노출 우려 검토 <img src=x onerror=alert(1)>',included:['건강','<img src=x onerror=alert(1)>']}))}});
   });
   const start=async()=>{
-   await page.goto(base);await page.locator('[data-start]').first().click();
+   /* Start like a new tab: the previous test's draft is kept in this tab for 24 hours. */await page.evaluate(()=>{try{state=newDraft();finalDocument=null;workSession=null;sessionStorage.clear();}catch{}}).catch(()=>{});await page.goto(base);await page.locator('[data-start]').first().click();
    await page.evaluate(v=>{state.agency=v;},'시험 기관');
    await page.locator('[data-path="groups.collect.purpose"]').fill('참여 상담 관리');
    await page.locator('[data-path="groups.collect.period"]').fill('종료 시까지');

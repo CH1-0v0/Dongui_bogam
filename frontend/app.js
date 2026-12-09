@@ -192,6 +192,7 @@ function home(){
       <button class="primary" data-quick-create>빠른 생성 <span aria-hidden="true">↗</span></button>
       <button data-start>동의서 생성 <span aria-hidden="true">→</span></button>
      </div>
+     ${hasDraftChanges()&&!workSession?`<div class="info home-resume"><p>${finalDocument?'완성한 최종본':'작성 중인 문서'}이 이 탭에 24시간 동안 보관되어 있습니다.</p><button data-resume-draft>${finalDocument?'최종본 이어서 보기':'이어서 작성하기'}</button></div>`:''}
     </div>
    </section>
   </div>
@@ -290,6 +291,33 @@ const groundEntries=type=>entries().filter(entry=>groundType(entry)===type);
 const groundInitial=type=>({type,basisCode:'',law:'',article:'',paragraph:'',clause:'',excerpt:'',reason:'',ids:[],specific:false,conditionsConfirmed:false,authorityConfirmed:false,verified:false,pipaVerified:false,supportVerified:false});
 let lawSearch={busy:false,candidates:[],error:'',note:'',mode:'live',rejected:[],version:0,dismissed:[]};
 let apiStatus=null,apiStatusExpires=0,apiStatusFlight=null,lawActionBusy=false,editorOpen=false;
+/* The document draft, including the finished document, is kept in this tab for 24 hours after the last change,
+   like the chat. It survives a refresh, the home screen and leaving the site in the same tab; nothing goes to a server. */
+const draftStorageKey='dongui-draft-v1',draftStorageTtl=86400000;
+let draftSaveTimer;
+function saveDraft(){
+ clearTimeout(draftSaveTimer);
+ try{
+  if(!hasDraftChanges()){sessionStorage.removeItem(draftStorageKey);return;}
+  const editing=step>=1&&step<=5?step:lastDraftStep;
+  sessionStorage.setItem(draftStorageKey,JSON.stringify({expires:Date.now()+draftStorageTtl,step:editing,reached,tab,state,finalDocument,lawSearch:{...lawSearch,busy:false}}));
+ }catch{}
+}
+function scheduleDraftSave(){clearTimeout(draftSaveTimer);draftSaveTimer=setTimeout(saveDraft,300);}
+function clearSavedDraft(){clearTimeout(draftSaveTimer);lastDraftStep=1;try{sessionStorage.removeItem(draftStorageKey);}catch{}}
+let lastDraftStep=1;
+function resumeDraft(){go(finalDocument?5:hasDraftChanges()?Math.max(1,Math.min(lastDraftStep,reached||1)):1);}
+function restoreDraft(){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(draftStorageKey)||'null');if(!saved)return false;
+  if(!Number.isFinite(saved.expires)||saved.expires<=Date.now()||!saved.state?.groups){clearSavedDraft();return false;}
+  state={...newDraft(),...saved.state};finalDocument=saved.finalDocument&&typeof saved.finalDocument.html==='string'?saved.finalDocument:null;
+  if(saved.lawSearch&&Array.isArray(saved.lawSearch.candidates))lawSearch={...lawSearch,...saved.lawSearch,busy:false,version:lawSearch.version+1};
+  reached=Math.max(0,Math.min(4,Number(saved.reached)||1));tab=state.groups[saved.tab]?saved.tab:'collect';
+  lastDraftStep=saved.step===5&&finalDocument?5:Math.max(1,Math.min(reached||1,Number(saved.step)||1,4));
+  return true;
+ }catch{clearSavedDraft();return false;}
+}
 const lawContext=entry=>groundType(entry);
 const lawClassification=i=>rnn(i.name)?'rnn':kind(i);
 const draftOptions=draft=>{
@@ -989,6 +1017,7 @@ function render(){
  if(step<4){clearTimeout(a4PreviewTimer);a4PreviewVersion++;}
  document.querySelector('#homeNav').toggleAttribute('aria-current',step===0);
  document.querySelector('#workNav').toggleAttribute('aria-current',step!==0);
+ if(step>=1&&step<=5)lastDraftStep=step;scheduleDraftSave();
  if(step===-1){app.innerHTML=assistantHTML();observeWorkChat();return;}
  if(!step){app.innerHTML=home();return;}
  if(step===5){app.innerHTML=finalPage();scheduleA4Preview();return;}
@@ -1041,8 +1070,8 @@ function refreshItemRiskBadges(){
 }
 
 async function go(n){
- if(n===5&&(step!==4||!finalDocument))return;
- if(n!==5)finalDocument=null;
+ if(n===5&&!finalDocument)return;
+ if(n>=1&&n<=4)finalDocument=null;
  if(step===1&&n>1){if(!validateBasics())return;const previous=state;await checkSensitivity();if(state!==previous||step!==1)return;}
  if(n===4&&unresolvedRnn().length){feedback('주민등록번호의 수집·제공 근거와 제24조의2의 구체적 처리 허용 근거를 모두 확인해 주세요.');return;}
  if(n===2&&!state.groups[tab].enabled)tab=Object.keys(state.groups).find(k=>state.groups[k].enabled)||'collect';
@@ -1133,7 +1162,7 @@ quickForm.addEventListener('submit',async e=>{
  if(!names.length){const input=quickPreview.querySelector('[data-quick-items]');input.setCustomValidity('개인정보 항목을 하나 이상 입력해 주세요.');input.reportValidity();input.setCustomValidity('');return;}
  if(names.length>60){alert('개인정보 항목은 60개 이하로 입력해 주세요.');return;}
  for(const field of quickPreview.querySelectorAll('[required]')){if(!field.value.trim())field.value='';if(!field.reportValidity())return;}
- if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 선택한 양식으로 바꾸시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 저장본도 삭제됩니다.'))return;
+ if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 선택한 양식으로 바꾸시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 작성본·최종본도 삭제됩니다.'))return;
  const previous=state,request=++quickRequest,draft=newDraft();let residentChecks=[];
  const stillCurrent=()=>request===quickRequest&&quickDialog.open&&state===previous;
  draft.title=quickPreview.querySelector('[data-quick-title]').value.trim();
@@ -1154,7 +1183,7 @@ quickForm.addEventListener('submit',async e=>{
   quickApply.setAttribute('aria-busy','true');
   quickApply.innerHTML='<span class="review-spinner" aria-hidden="true"></span>개인정보 처리 근거 확인 중…';
   try{
-   const plan=await fetchWorkPlan({business:collect.purpose,key:'collect',messages:[],manual:{items:names.join(', '),period:collect.period}},null,true);
+   const plan=await lawRequest('/api/work/plan',workPayload({business:collect.purpose,key:'collect',messages:[],manual:{items:names.join(', '),period:collect.period}},null,true));
    if(!stillCurrent())return;
    const bundleId=id();
    const supplementCodes=['residentLaw','sensitiveLaw','uniqueLaw'];
@@ -1184,7 +1213,7 @@ quickForm.addEventListener('submit',async e=>{
   }
  }
  if(!stillCurrent())return;
- workSession=null;clearWorkSession();state=draft;syncGrounds();
+ workSession=null;clearWorkSession();clearSavedDraft();state=draft;syncGrounds();
  lawSearch={busy:false,candidates:[],error:'',note:'',mode:'live',rejected:[],version:lawSearch.version+1};
  freshLawPicker();editorOpen=false;tab='collect';reached=0;documentEditing=false;a4PreviewCache=null;
  quickDialog.close();
@@ -1240,6 +1269,8 @@ function setPath(path,value){
  if(parts[0]==='groups'){if(parts.at(-1)==='purpose')state.titlePurpose='';invalidateItems(object.items);if(parts.at(-1).includes('Purpose')||parts.at(-1)==='purpose')scheduleSensitivity();}
  if(parts[0]==='groundDraft'&&['law','article','paragraph','clause','excerpt'].includes(parts.at(-1))){resetLawVerification(state.groundDraft);const editor=document.querySelector('.basis-selection');if(editor)editor.outerHTML=basisEditor(state.groundDraft);}
 }
+document.addEventListener('input',()=>scheduleDraftSave());
+document.addEventListener('change',()=>scheduleDraftSave());
 document.addEventListener('input',e=>{
  const el=e.target,d=el.dataset;
  if('lawQuery' in d)lawPicker.query=el.value;
@@ -1373,13 +1404,12 @@ function validateBasics(){
  app.querySelector(first.selector).focus();
  return false;
 }
-function startBlankConsent(toChat=false){
- clearTimeout(sensitivityTimer);workSession=null;clearWorkSession();state=newDraft();
+function startBlankConsent(){
+ clearTimeout(sensitivityTimer);workSession=null;clearWorkSession();clearSavedDraft();state=newDraft();
  lawSearch={busy:false,candidates:[],error:'',note:'',mode:'live',rejected:[],version:lawSearch.version+1};
  freshLawPicker();editorOpen=false;documentEditing=false;a4PreviewCache=null;finalDocument=null;basicsChecked=false;message='';tab='collect';reached=0;
 
- if(!toChat){go(1);return;}
- Promise.resolve(go(0)).then(()=>openQuickCreate('ai'));
+ go(1);
 }
 function positionItemMenu(menu,trigger){const r=trigger.getBoundingClientRect(),height=window.visualViewport?.height||innerHeight,below=height-r.bottom-8,above=r.top-8,up=below<180&&above>below;menu.style.top=up?'auto':'calc(100% + 4px)';menu.style.bottom=up?'calc(100% + 4px)':'auto';menu.style.maxHeight=Math.min(180,Math.max(40,up?above:below))+'px';}
 function closeItemMenus(){document.querySelectorAll('.item-options').forEach(menu=>menu.hidden=true);document.querySelectorAll('[data-item-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}
@@ -1428,14 +1458,15 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('.item-picker'))closeItemMenus();
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.previewZoom){const frame=document.querySelector('.a4-document-frame');frame.dataset.zoom=d.previewZoom==='fit'?1:Math.max(.5,Math.min(2,Math.round(((Number(frame.dataset.zoom)||1)+Number(d.previewZoom))*10)/10));fitA4Page();return;}
- if('newConsent' in d){startBlankConsent(true);return;}
+ if('newConsent' in d){openQuickCreate();return;}
+ if('resumeDraft' in d){resumeDraft();return;}
  if(d.previewMove){showA4Page(Number(document.querySelector('.a4-document-frame')?.dataset.currentPage||1)+Number(d.previewMove));return;}
  if(d.itemMenu){const menu=document.getElementById('item-options-'+d.itemMenu),open=menu.hidden;closeItemMenus();menu.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)positionItemMenu(menu,b);}
  if(d.selectItem){const select=document.querySelector(`[data-item-preset="${d.selectItem}"]`);select.value=d.value;select.dispatchEvent(new Event('change',{bubbles:true}));}
 
  if('retryClassification' in d)checkSensitivity(true);
  if('guide' in d)document.querySelector('#guide').showModal();
- if('start' in d){if(b.id==='workNav'){go(1);return;}if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 삭제하고 처음부터 새 동의서를 만드시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 저장본도 삭제됩니다.'))return;startBlankConsent();return;}
+ if('start' in d){if(b.id==='workNav'){resumeDraft();return;}if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 삭제하고 처음부터 새 동의서를 만드시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 작성본·최종본도 삭제됩니다.'))return;startBlankConsent();return;}
  if(d.itemSuggestion){
   const input=b.closest('.item-row').querySelector('[data-name]');
   commitItemName(input,d.itemSuggestion).focus({preventScroll:true});
@@ -1552,7 +1583,9 @@ function watchLocalPreview(){
  },2000);
 }
 restoreWorkSession();
+if(restoreDraft()&&step===0)step=lastDraftStep;
 render();
+resumeWork();
 watchLocalPreview();
 
 function zipStored(files){

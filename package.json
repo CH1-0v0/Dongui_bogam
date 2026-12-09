@@ -10,7 +10,7 @@
     "dev:cloudflare": "wrangler dev --ip 0.0.0.0",
     "deploy": "wrangler deploy",
     "check:cloudflare": "wrangler deploy --dry-run --outdir .worker-build",
-    "test:cloudflare": "node --test backend/tests/worker.test.mjs backend/tests/worker-runtime.cjs backend/tests/work-assistant.test.mjs backend/tests/law-mcp.test.mjs"
+    "test:cloudflare": "node --test backend/tests/worker.test.mjs backend/tests/worker-runtime.cjs backend/tests/work-assistant.test.mjs backend/tests/law-mcp.test.mjs backend/tests/work-stream.test.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1"

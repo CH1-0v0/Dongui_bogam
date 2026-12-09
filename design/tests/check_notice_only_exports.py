@@ -21,13 +21,13 @@ for name, mixed in [('notice-only', False), ('notice-mixed', True)]:
     print('PASS', name, 'HWPX structure and PDF heading/table text')
 
 try:
-    import fitz
+    import pdf_inspect
 except ImportError:
-    print('SKIP PDF drawing inspection: optional PyMuPDF is unavailable')
+    print('SKIP PDF drawing inspection: optional pdfplumber is unavailable')
 else:
     for name, mixed in [('notice-only', False), ('notice-mixed', True)]:
-        with fitz.open(out / (name + '.pdf')) as pdf:
-            outer_frames = [drawing for page in pdf for drawing in page.get_drawings()
-                            if abs(drawing['rect'].width - (595.28 - 2 * 56.69 + 12)) < .05]
+        with pdf_inspect.open_pdf(out / (name + '.pdf')) as pdf:
+            outer_frames = [drawing for page in pdf.pages for drawing in pdf_inspect.drawings(page)
+                            if abs(drawing.rect.width - (595.28 - 2 * 56.69 + 12)) < .05]
         assert bool(outer_frames) == mixed, (name, 'PDF outer notice frame')
         print('PASS', name, 'PDF outer border condition')

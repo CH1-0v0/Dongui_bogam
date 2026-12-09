@@ -12,7 +12,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000';
   await page.route('**/api/privacy/classify',r=>r.fulfill({json:{items:r.request().postDataJSON().items.map(i=>({...i,verdict:'high',reason:'테스트: 건강 상태 등 사생활 정보가 드러날 가능성 검토'}))}}));
   const stage3=async()=>{
    const ready=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/status'&&r.ok());
-   await page.goto(base);
+   /* Start like a new tab: the previous test's draft is kept in this tab for 24 hours. */await page.evaluate(()=>{try{state=newDraft();finalDocument=null;workSession=null;sessionStorage.clear();}catch{}}).catch(()=>{});await page.goto(base);
    await page.locator('[data-quick-create]').click();await page.locator('[data-quick-method=\"template\"]').click();await page.locator('[name=template]').selectOption('1');
    await page.locator('.quick-create-form [type=submit]').click();await require('./educational-fixture.cjs')(page);
    await page.evaluate(v=>{state.agency=v;},'가온시 평생학습관');

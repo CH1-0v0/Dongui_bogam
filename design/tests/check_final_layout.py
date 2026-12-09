@@ -47,30 +47,31 @@ marketing=next(p for p in body.findall('.//p:p',ns) if text(p).startswith('제�
 assert styles[marketing.find('p:run',ns).get('charPrIDRef')].get('height')=='1000'
 print('PASS every HWPX table paragraph has 130% in case/default, seven scoped choices, leading space and normal-size marketing notice')
 try:
-    import fitz
+    import pdf_inspect
 except ImportError:
-    print('SKIP PDF page/text checks: PyMuPDF unavailable')
+    print('SKIP PDF page/text checks: pdfplumber unavailable')
 else:
-    pdf=fitz.open('.test-output/final-layout.pdf');assert len(pdf)>=2
+    pdf=pdf_inspect.open_pdf('.test-output/final-layout.pdf');pages=pdf.pages;assert len(pages)>=2
     # The title box spans the content width (page width minus two 56.7pt margins) inside the top margin.
-    assert any(d['rect'].width>480 and d['rect'].y0<80 for d in pdf[0].get_drawings())
-    all_text=''.join(''.join(p.get_text().split()) for p in pdf)
+    assert any(d.rect.width>480 and d.rect.y0<80 for d in pdf_inspect.drawings(pages[0]))
+    all_text=''.join(''.join(pdf_inspect.page_text(p).split()) for p in pages)
     assert all_text.count('동의하십니까?')==7
     assert '목적외이용에동의하십니까?' in all_text and '목적외제3자제공에동의하십니까?' in all_text
     assert '[선택]홍보또는마케팅관련개인정보의수집·이용에동의하십니까?' in all_text
     assert '[필수]일반개인정보의수집·이용에동의하십니까?' in all_text
     assert '[선택]일반개인정보의수집·이용에동의하십니까?' in all_text
-    for index, page in enumerate(pdf):
-        numbers = page.search_for(f'{index+1} / {len(pdf)}')
+    for index, page in enumerate(pages):
+        numbers = pdf_inspect.search(page, f'{index+1} / {len(pages)}')
         assert len(numbers) == 1
-        assert numbers[0].y0 > page.rect.height - 15*72/25.4
-        assert abs((numbers[0].x0+numbers[0].x1)/2-page.rect.width/2)<1
+        assert numbers[0].y0 > page.height - 15*72/25.4
+        assert abs((numbers[0].x0+numbers[0].x1)/2-page.width/2)<1
         # Main table and consent box rectangles use the same half-point stroke/color.
-        boxes=[d for d in page.get_drawings() if d['type']=='s' and abs(d['width']-.5)<.01]
+        boxes=[d for d in pdf_inspect.drawings(page) if d.kind=='s' and abs(d.width-.5)<.01]
         assert boxes
-        assert all(abs(d['color'][0]-.56)<.01 for d in boxes)
+        assert all(abs(d.color[0]-.56)<.01 for d in boxes)
     assert '목적외제3자제공' in all_text
-    pdf[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save('.test-output/final-pdf-first.png')
+    pdf_inspect.render(pages[0],'.test-output/final-pdf-first.png',zoom=1.2)
+    pdf.close()
     print('PASS A4 multi-page PDF retains all seven scope-specific choices and combined general table')
 
 assert '동의서' in text(children[0]) and children[0].find('.//p:secPr',ns) is not None

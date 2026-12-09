@@ -5,7 +5,7 @@ let workSaveTimer;
 function saveWorkSession(touch=true){if(!workSession)return;if(touch)workSession.lastActivity=Date.now();try{sessionStorage.setItem(workStorageKey,JSON.stringify({expires:(workSession.lastActivity||Date.now())+workStorageTtl,session:{...workSession,log:workSession.log.slice(-80)}}));workSession.storageError=false;}catch{workSession.storageError=true;}}
 function clearWorkSession(){clearTimeout(workSaveTimer);try{sessionStorage.removeItem(workStorageKey);}catch{}}
 function restoreWorkSession(){try{const saved=JSON.parse(sessionStorage.getItem(workStorageKey)||'null');if(!saved)return;if(!Number.isFinite(saved.expires)||saved.expires<=Date.now()){clearWorkSession();return;}const s=saved.session;if(!s||!['collect','extra','provide'].includes(s.key)||!Array.isArray(s.log)||s.log.some(m=>!['user','assistant'].includes(m.role)||typeof m.content!=='string')||!s.groups||!Array.isArray(s.messages))throw Error();if(s.plan&&!Array.isArray(s.plan.items))throw Error();s.log=s.log.filter((m,i)=>i!==0||m.role!=='assistant'||!m.content.startsWith('먼저 수집·이용 업무를 확인하겠습니다.'));
-const interrupted=s.busy;s.busy=false;s.needsRefresh=true;s.error=interrupted?'이전 조회가 완료되지 않았습니다. 저장된 내용을 유지했으니 다시 확인해 주세요.':'';for(const group of Object.values(s.groups))group.checkedAt=0;workSession=s;step=-1;}catch{clearWorkSession();}}
+const resumable=s.busy&&s.pending?.requestId&&Date.now()-s.pending.startedAt<workRequestLimit,interrupted=s.busy&&!resumable;s.busy=Boolean(resumable);if(!resumable)s.pending=null;s.wait=resumable?{...(s.wait||{}),connection:'reconnecting',since:Date.now()}:null;s.needsRefresh=true;s.error=interrupted?'이전 조회가 완료되지 않았습니다. 저장된 내용을 유지했으니 다시 확인해 주세요.':'';s.failed=false;for(const group of Object.values(s.groups))group.checkedAt=0;workSession=s;step=-1;}catch{clearWorkSession();}}
 function workStale(plan){return !plan?.checkedAt||Date.now()>=(plan.evidenceExpiresAt||plan.checkedAt+workStorageTtl);}
 function workNeedsRefresh(s){
  return s.needsRefresh||workStale(s.plan)||Object.keys(s.manual).some(key=>s.manual[key].trim()!==(s.plan?.checkedManual?.[key]||'').trim());
@@ -88,7 +88,77 @@ function workSummaryFields(purpose,items,period,optional={}){const names=(items|
 
 function workItemsSummary(items){return `<details class="work-item-details"><summary>항목별 분류와 확인 상태</summary><ul>${items.map(i=>`<li>${safe(i.name)}: <span class="muted">${rnn(i.name)||i.classification==='unique'?'고유식별정보':i.classification==='sensitive'?'민감정보':'일반 개인정보'}${i.pending?(rnn(i.name)?' · 적용 요건 추가 확인':' · 이전 항목 · 재확인 필요'):''}</span></li>`).join('')||'<li>항목 확인 필요</li>'}</ul></details>`;}
 function workCheckpointUsable(plan){if(!plan?.evidenceToken||plan.checkpointInvalid)return false;if(plan.evidenceExpiresAt)return plan.evidenceExpiresAt>Date.now();try{return JSON.parse(atob(plan.evidenceToken.split('.')[0])).exp+86100000>Date.now();}catch{return true;}}
-async function fetchWorkPlan(context,plan,fresh=false){return lawRequest('/api/work/plan',{business:context.business,flow:context.key,type:context.outside?'outside':context.key==='extra'?'outside':context.key==='provide'?'provide':'collect',messages:context.messages.slice(-8),manual:context.manual,refresh:fresh,...(workCheckpointUsable(plan)?{evidenceToken:plan.evidenceToken,evidenceRefs:plan.evidenceRefs,evidenceFacts:plan.evidenceFacts}:{})});}
+function workPayload(context,plan,fresh=false){return ({business:context.business,flow:context.key,type:context.outside?'outside':context.key==='extra'?'outside':context.key==='provide'?'provide':'collect',messages:context.messages.slice(-8),manual:context.manual,refresh:fresh,...(workCheckpointUsable(plan)?{evidenceToken:plan.evidenceToken,evidenceRefs:plan.evidenceRefs,evidenceFacts:plan.evidenceFacts}:{})});}
+/* Streamed work plan. The server sends `progress` (real stage), `heartbeat` (connection only), then `result` or `error`.
+   A requestId made before sending lets a dropped connection follow the same request again (/api/work/status)
+   instead of running it twice; a JSON reply (older server, or an error before streaming) is also accepted. */
+const workStageNames={received:'요청 접수',law:'관련 법령 조회',draft:'초안 작성'};
+const workSlowAfter={received:20000,law:90000,draft:75000},workSilenceLimit=25000,workRequestLimit=660000,workReconnects=4;
+const workSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function workDisconnected(cause){const error=new Error('연결이 끊겼습니다.');error.disconnected=true;error.cause=cause;return error;}
+function parseWorkEvent(block){let event='message';const data=[];for(const line of block.split('\n')){if(line.startsWith('event:'))event=line.slice(6).trim();else if(line.startsWith('data:'))data.push(line.slice(5).replace(/^ /,''));}if(!data.length)return null;try{return {event,data:JSON.parse(data.join('\n'))};}catch{return null;}}
+// Only a complete plan is applied to the form.
+function validWorkResult(r){return Boolean(r&&typeof r==='object'&&!Array.isArray(r)&&Array.isArray(r.items)&&Array.isArray(r.questions)&&['grounds','proposedGrounds','retainedItems','suggestedItems','failures','verifiedSources'].every(k=>r[k]===undefined||Array.isArray(r[k]))&&(r.reply===undefined||typeof r.reply==='string'));}
+function workProgress(s,event){
+ const w=s.wait;if(!w||!event||!workStageNames[event.stage])return;
+ if(event.stage!==w.stage){w.stage=event.stage;w.stageSince=Date.now();w.done=null;w.total=null;}
+ if('law' in event)w.law=Boolean(event.law);if(event.stage==='law')w.law=true;
+ if(Number.isFinite(event.total)&&event.total>0){w.done=Math.min(event.done||0,event.total);w.total=event.total;}
+ w.state=event.state||'';updateWorkWait(s);
+}
+async function workStream(s,path,body,retried=false){
+ let status;try{status=await readApiStatus(retried);}catch(error){throw workDisconnected(error);}
+ const controller=new AbortController(),w=s.wait;let lastByte=Date.now();
+ const watchdog=setInterval(()=>{if(Date.now()-lastByte>workSilenceLimit)controller.abort();},1000);
+ try{
+  let response;
+  try{response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream','X-CSRF-Token':status.csrfToken},body:JSON.stringify(body),signal:controller.signal});}catch(error){throw workDisconnected(error);}
+  if(!(response.headers.get('Content-Type')||'').includes('text/event-stream')){
+   let result;try{result=await response.json();}catch{throw new Error(response.status>=500||response.status===0?`서버가 처리 시간·자원 한도에 걸려 응답을 완성하지 못했습니다(HTTP ${response.status}). 대화와 확인한 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.`:`응답을 읽지 못했습니다(HTTP ${response.status}). 잠시 후 다시 시도해 주세요.`);}
+   // Only a CSRF rejection is replayed; it happens before any API work or billing.
+   if(!retried&&response.status===403&&String(result.error||'').includes('새로고침'))return workStream(s,path,body,true);
+   if(!response.ok){const error=new Error(result.error||'요청에 실패했습니다.');error.status=response.status;throw error;}
+   return result;
+  }
+  if(w){w.connection='connected';w.lastBeat=Date.now();updateWorkWait(s);}
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+  for(;;){
+   let chunk;try{chunk=await reader.read();}catch(error){throw workDisconnected(error);}
+   if(chunk.done)throw workDisconnected();
+   lastByte=Date.now();if(w){w.lastBeat=lastByte;if(w.connection!=='connected'){w.connection='connected';updateWorkWait(s);}}
+   buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');
+   for(let at=buffer.indexOf('\n\n');at>=0;at=buffer.indexOf('\n\n')){
+    const message=parseWorkEvent(buffer.slice(0,at));buffer=buffer.slice(at+2);if(!message)continue;
+    if(message.event==='progress')workProgress(s,message.data);
+    else if(message.event==='result')return message.data;
+    else if(message.event==='error'){const error=new Error(message.data?.error||'요청에 실패했습니다.');error.status=message.data?.status;throw error;}
+    else if(message.event==='missing'){const error=new Error('서버에서 진행 중이던 요청을 찾지 못했습니다. 보낸 메시지는 그대로 있으니 다시 시도해 주세요.');error.missing=true;throw error;}
+   }
+  }
+ }finally{clearInterval(watchdog);controller.abort();}
+}
+// Follow one request to its end: reconnect on a dropped connection and ask the server about the same requestId.
+async function followWork(s,request,resume=false){
+ let path=resume?'/api/work/status':'/api/work/plan';
+ for(let attempt=0;;attempt++){
+  if(Date.now()-request.startedAt>workRequestLimit)throw new Error('처리 시간이 너무 길어 기다리기를 멈췄습니다. 보낸 메시지는 그대로 있으니 다시 시도해 주세요.');
+  try{return await workStream(s,path,path==='/api/work/plan'?{...request.payload,requestId:request.requestId}:{requestId:request.requestId});}
+  catch(error){
+   if(!error.disconnected||workSession!==s)throw error;
+   if(attempt>=workReconnects)throw new Error('서버와 다시 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요. 보낸 메시지는 그대로 있습니다.');
+   if(s.wait){s.wait.connection='reconnecting';updateWorkWait(s);}
+   await workSleep(Math.min(1500*2**attempt,12000));if(workSession!==s)throw error;
+   path='/api/work/status';
+  }
+ }
+}
+function startWorkWait(s){s.wait={stage:'received',stageSince:Date.now(),since:Date.now(),connection:'connecting',law:false,done:null,total:null};}
+async function fetchWorkPlan(s,payload){
+ const request={requestId:crypto.randomUUID(),payload,startedAt:Date.now()};
+ const result=await followWork(s,request);
+ if(!validWorkResult(result))throw new Error('응답 형식을 확인하지 못해 양식에 반영하지 않았습니다. 다시 시도해 주세요.');
+ return result;
+}
 const assistantLabels={collect:'수집·이용',extra:'목적 외 이용',provide:'제3자 제공'};
 const workBranchLabel=s=>s.outside?'목적 외 제3자 제공':assistantLabels[s.key];
 function useWorkDrafts(result){
@@ -98,16 +168,16 @@ function useWorkDrafts(result){
  if(!plan.period&&!plan.retainedPeriod&&result.suggestedPeriod){plan.period=result.suggestedPeriod;plan.periodOrigin='draft';}
  return plan;
 }
-function workError(message){
+function workError(message,failed=false){
  const detailsStart=message.search(/\s*\[(?:문의|지원) 코드:/);
  const description=detailsStart<0?message:message.slice(0,detailsStart);
  const technical=detailsStart<0?'':message.slice(detailsStart).trim();
  const reference=technical.match(/\[문의 코드:\s*([^;\]\s]+)/)?.[1];
- return `<div class="info warn work-error" role="alert"><p>${safe(description)}${reference?` <small>문의 코드 ${safe(reference)}</small>`:''}</p><button data-work-retry>다시 시도</button></div>`;
+ return `<div class="info warn work-error" role="alert">${failed?'<p class="work-error-title"><strong>응답을 완료하지 못했어요</strong></p>':''}<p>${safe(description)}${reference?` <small>문의 코드 ${safe(reference)}</small>`:''}</p><button data-work-retry>다시 시도</button></div>`;
 }
 function workReply(s,answered){
  const plan=s.plan;
- return `${s.error?workError(s.error):''}${s.phase==='more'?`<div class="work-next"><h2>목적 외 이용이나 제3자 제공이 있나요?</h2><p class="muted">다른 목적으로 이용하거나 외부 기관에 제공할 업무가 있다면 이어서 설명해 주세요.</p><div class="actions">${!s.groups.extra?'<button data-work-extra="extra">목적 외 이용이 있어요</button>':''}${!s.groups.provide?'<button data-work-extra="provide">제3자 제공이 있어요</button><button data-work-extra="outside">목적 외 제3자 제공이 있어요</button>':''}<button class="work-create-consent" data-work-finish ${s.busy?'disabled':''}>이 내용으로 동의서 만들기</button></div></div>`:(answered||!s.business&&!s.busy)?`<form data-work-reply aria-busy="${s.busy}"><label class="field"><span>${s.business?'그 밖에 추가로 알려주실 내용 (선택)':'해당 업무를 설명해 주세요'}</span><textarea name="reply" maxlength="1500" ${s.busy?'disabled':''} placeholder="구체적인 업무와 추가로 필요한 항목 등을 적어 주세요. 기관명은 4단계에서 입력할 수 있습니다. 실제 개인의 이름이나 식별번호는 적지 마세요.">${safe(s.inputText||'')}</textarea></label><div class="actions">${plan?`<button class="work-create-consent" type="button" data-work-continue ${s.busy||plan.incomplete?'disabled':''}>${plan.incomplete?'처리 근거 재확인 필요':workNeedsRefresh(s)?'근거 재확인 후 계속':'이 내용으로 동의서 만들기'}</button>`:''}${s.key!=='collect'?`<button type="button" data-work-skip ${s.busy?'disabled':''}>${workBranchLabel(s)} 추가하지 않기</button>`:''}<button class="primary" type="submit" ${s.busy?'disabled':''}>${s.busy?'확인 중…':Object.keys(s.choices||{}).length?'선택한 답변 함께 보내기':s.business?'답변 보내기':'업무 확인하기'}</button></div></form>`:''}`;
+ return `${s.error?workError(s.error,s.failed):''}${s.phase==='more'?`<div class="work-next"><h2>목적 외 이용이나 제3자 제공이 있나요?</h2><p class="muted">다른 목적으로 이용하거나 외부 기관에 제공할 업무가 있다면 이어서 설명해 주세요.</p><div class="actions">${!s.groups.extra?'<button data-work-extra="extra">목적 외 이용이 있어요</button>':''}${!s.groups.provide?'<button data-work-extra="provide">제3자 제공이 있어요</button><button data-work-extra="outside">목적 외 제3자 제공이 있어요</button>':''}<button class="work-create-consent" data-work-finish ${s.busy?'disabled':''}>이 내용으로 동의서 만들기</button></div></div>`:(answered||s.busy||!s.business)?(()=>{const sendLabel=s.busy?'답변을 준비하는 중에는 보낼 수 없습니다':Object.keys(s.choices||{}).length?'선택한 답변 함께 보내기':s.business?'답변 보내기':'업무 확인하기';return `<form data-work-reply aria-busy="${s.busy}"><div class="field"><label for="work-reply-text">${s.business?'그 밖에 추가로 알려주실 내용 (선택)':'해당 업무를 설명해 주세요'}</label><div class="work-composer"><textarea id="work-reply-text" name="reply" maxlength="1500" placeholder="구체적인 업무와 추가로 필요한 항목 등을 적어 주세요. 기관명은 4단계에서 입력할 수 있습니다. 실제 개인의 이름이나 식별번호는 적지 마세요.">${safe(s.inputText||'')}</textarea><div class="work-composer-bar"><span class="muted work-composer-hint">${s.busy?'답변이 끝나면 보낼 수 있어요':''}</span><button class="primary work-send" type="submit" aria-label="${sendLabel}" title="${sendLabel}" ${s.busy?'disabled':''}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div></div><div class="actions work-reply-actions">${s.key!=='collect'?`<button type="button" data-work-skip ${s.busy?'disabled':''}>${workBranchLabel(s)} 추가하지 않기</button>`:''}${plan?`<button class="work-create-consent" type="button" data-work-continue ${s.busy||plan.incomplete?'disabled':''}>${plan.incomplete?'처리 근거 재확인 필요':workNeedsRefresh(s)?'근거 재확인 후 계속':'이 내용으로 동의서 만들기'}</button>`:''}</div></form>`;})():''}`;
 }
 function workSummary(s){
  const plan=s.plan;
@@ -118,8 +188,25 @@ function assistantHTML(){
  const s=workSession;if(!s)return '';
  const turns=s.log.map((m,index)=>`<div class="work-message ${m.role}"><strong>${m.role==='user'?'나':'동의보감 AI'}</strong>${workMessage(m,index===s.log.length-1&&m.role==='assistant'&&!s.busy&&s.phase!=='more')}</div>`).join('');
  const answered=s.log.some(m=>m.role==='assistant');
- return `<div class="trail"><button data-go="0">홈</button> / AI와 대화하며 작성</div><div class="title"><h1>업무를 함께 정리해요</h1><p>대화로 정리한 내용을 1~3단계에 채우고 문서 작성으로 이동합니다.</p></div><div class="work-ai-note" role="note"><span class="work-ai-note-icon" aria-hidden="true">!</span><p><strong>AI는 틀릴 수 있습니다.</strong><span>자동 입력된 항목·보유기간·법적 근거를 확인하고 수정해 주세요.</span></p></div><div class="work-layout ${s.summaryOpen&&answered?'work-layout-expanded':''}"><section class="panel work-chat" aria-label="업무 작성 대화" aria-busy="${s.busy}"><div class="work-stage"><span class="pill">작성 전 대화</span><strong>${s.phase==='more'?'추가 처리 확인':workBranchLabel(s)}</strong></div><div class="work-messages" role="log" tabindex="0" aria-label="작성 대화 기록" aria-live="polite" aria-relevant="additions">${turns}${s.busy?'<div class="work-message assistant work-wait" role="status"><strong>동의보감 AI</strong><p><span class="work-dots" aria-hidden="true"><i></i><i></i><i></i></span> 업무와 공식 법령을 확인하고 있습니다…</p><p id="work-wait-note">확인하는 동안 메시지 입력과 전송을 잠시 사용할 수 없습니다. 완료되면 다시 입력할 수 있습니다.</p></div>':''}</div>${workReply(s,answered)}</section>${answered?workSummary(s):''}</div>`;
+ return `<div class="trail"><button data-go="0">홈</button> / AI와 대화하며 작성</div><div class="title"><h1>업무를 함께 정리해요</h1><p>대화로 정리한 내용을 1~3단계에 채우고 문서 작성으로 이동합니다.</p></div><div class="work-ai-note" role="note"><span class="work-ai-note-icon" aria-hidden="true">!</span><p><strong>AI는 틀릴 수 있습니다.</strong><span>자동 입력된 항목·보유기간·법적 근거를 확인하고 수정해 주세요.</span></p></div><div class="work-layout ${s.summaryOpen&&answered?'work-layout-expanded':''}"><section class="panel work-chat" aria-label="업무 작성 대화" aria-busy="${s.busy}"><div class="work-stage"><span class="pill">작성 전 대화</span><strong>${s.phase==='more'?'추가 처리 확인':workBranchLabel(s)}</strong></div><div class="work-messages" role="log" tabindex="0" aria-label="작성 대화 기록" aria-live="polite" aria-relevant="additions">${turns}${s.busy?workWaitHTML(s):''}</div>${workReply(s,answered)}</section>${answered?workSummary(s):''}</div>`;
 }
+function workWaitHTML(s){
+ const w=s.wait||{stage:'received',connection:'connecting'},now=Date.now();
+ const stages=['received',...(w.law?['law']:[]),'draft'],current=stages.includes(w.stage)?w.stage:'received',index=stages.indexOf(current);
+ const percent=current==='law'&&w.total>0?Math.min(99,Math.round(w.done/w.total*100)):null;
+ const reconnecting=w.connection==='reconnecting',slow=!reconnecting&&now-(w.stageSince||w.since||now)>workSlowAfter[current];
+ const name=workStageNames[current];
+ const status=reconnecting?'연결이 끊겼어요. 다시 연결 중입니다…':slow?`${{received:'요청 접수가',law:'법령 조회가',draft:'초안 작성이'}[current]} 평소보다 오래 걸리고 있어요.${w.lastBeat&&now-w.lastBeat<workSilenceLimit?' 서버와 연결은 유지되고 있어요.':''}`:current==='received'?'요청을 접수했어요.':current==='law'?'업무에 맞는 공식 법령 원문을 조회하고 있어요.'+(w.total?` (${Math.min(w.done,w.total)}/${w.total})`:''):'확인한 내용으로 초안을 작성하고 있어요.';
+ return `<div class="work-message assistant work-wait ${reconnecting?'is-reconnecting':slow?'is-slow':''}" role="status"><strong>동의보감 AI</strong><ol class="work-steps" aria-label="답변 준비 단계">${stages.map((key,i)=>`<li class="${i<index?'is-done':i===index?'is-current':''}"${i===index?' aria-current="step"':''}>${workStageNames[key]}</li>`).join('')}</ol><div class="work-progress-row"><div class="work-progress${percent===null?' is-indeterminate':''}" role="progressbar" aria-label="${name} 진행"${percent===null?'':` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"`}><span${percent===null?'':` style="width:${Math.max(percent,4)}%"`}></span></div>${percent===null?'':`<b class="work-progress-value" aria-hidden="true">${percent}%</b>`}</div><p class="work-wait-status">${status}</p><p id="work-wait-note">기다리는 동안에도 다음 질문을 미리 적어 둘 수 있어요. 보내기는 답변이 끝난 뒤에 할 수 있습니다.</p></div>`;
+}
+// Patch only the waiting bubble, so a reply being typed meanwhile keeps its focus and caret.
+function updateWorkWait(s){
+ if(workSession!==s||!s.busy||step!==-1)return;
+ const node=document.querySelector('.work-wait');if(!node)return;
+ const html=workWaitHTML(s);if(node.dataset.html===html)return;
+ const template=document.createElement('template');template.innerHTML=html;const next=template.content.firstElementChild;next.dataset.html=html;node.replaceWith(next);
+}
+setInterval(()=>{if(workSession?.busy)updateWorkWait(workSession);},1000);
 const workChatResize=new ResizeObserver(([entry])=>{
  const chat=entry.target;
  if(chat.isConnected)chat.parentElement.style.setProperty('--work-chat-height',chat.getBoundingClientRect().height+'px');
@@ -137,7 +224,9 @@ function renderAssistant(){
  const old=document.querySelector('.work-messages'),oldTop=old?.scrollTop,winY=window.scrollY;
  const latest=workSession.log.at(-1),newTurn=latest!==renderAssistant.latest;
  renderAssistant.latest=latest;
+ const typing=document.activeElement?.matches?.('[data-work-reply] textarea')?document.activeElement:null,caret=typing&&[typing.selectionStart,typing.selectionEnd];
  render();
+ if(typing){const box=document.querySelector('[data-work-reply] textarea');if(box){box.focus({preventScroll:true});box.setSelectionRange(...caret);}}
  if(Math.abs(window.scrollY-winY)>1)window.scrollTo(0,winY);
  const log=document.querySelector('.work-messages');
  if(!log)return;
@@ -149,18 +238,32 @@ function renderAssistant(){
 async function askWork(text='',fresh=false,display=text){
  const s=workSession;if(!s||s.busy)return;
  if(text){s.inputText='';s.choices={};s.freeAnswers={};s.log.push({role:'user',content:display});s.messages.push({role:'user',content:text});if(!s.business)s.business=text;}
- const checkedManual={...s.manual};
- s.busy=true;s.error='';renderAssistant();
+ s.pending={requestId:crypto.randomUUID(),payload:workPayload(s,s.plan,fresh),checkedManual:{...s.manual},startedAt:Date.now()};
+ s.busy=true;s.error='';s.failed=false;startWorkWait(s);renderAssistant();
+ await runWork(s);
+}
+// Runs (or, after a reload, follows again) the pending request and applies its result once.
+async function runWork(s,resume=false){
+ const request=s.pending;if(!request)return;
  try{
-  const result=await fetchWorkPlan(s,s.plan,fresh);
-  if(workSession!==s)return;const old=s.plan;s.plan={...useWorkDrafts(result),previousGrounds:old?.grounds?.length||old?.proposedGrounds?.length?[...(old.grounds||[]),...(old.proposedGrounds||[])]:old?.previousGrounds||[],agency:result.agency||old?.agency||'',checkedAt:result.checkedAt||Date.now(),checkedManual};s.needsRefresh=false;if(old&&!s.plan.items.length&&!result.retainedItems?.length&&!result.removedItems?.length){const retained=[...(old.items||[]),...(old.retainedItems||[])];if(retained.length){s.plan.retainedItems=[...new Map(retained.map(i=>[i.name,i])).values()];s.plan.retainedPeriod=old.period||old.retainedPeriod||'';s.plan.incomplete=true;}}
-  const content=[result.reply,...result.questions,...(result.failures?.some(f=>f.reason!=='not_verified')?['일부 공식 원문을 조회하지 못했습니다. 조회되지 않은 근거는 자동 적용하지 않았습니다.']:[])].filter(Boolean).join('\n');s.log.push({role:'assistant',content:String(result.reply||''),...workPlanMessage(s.plan),questions:[...(result.questions||[]),...(result.failures?.some(f=>f.reason!=='not_verified')?['일부 공식 원문을 조회하지 못했습니다. 이전 결과는 보관하고 원문 재확인이 필요한 것으로 표시합니다.']:[])]});s.messages.push({role:'assistant',content:content.slice(0,1500)});
- }catch(e){if(workSession===s){s.error=apiErrorMessage(e);s.needsRefresh=true;if(e.status===409&&s.plan)s.plan.checkpointInvalid=true;}}
- finally{if(workSession===s){s.busy=false;renderAssistant();}}
+  const result=await followWork(s,request,resume);
+  if(workSession!==s||s.pending!==request)return;
+  if(!validWorkResult(result))throw new Error('응답 형식을 확인하지 못해 양식에 반영하지 않았습니다. 다시 시도해 주세요.');
+  applyWorkResult(s,result,request);
+ }catch(e){if(workSession===s&&s.pending===request){s.error=apiErrorMessage(e);s.failed=true;s.needsRefresh=true;if(e.status===409&&s.plan)s.plan.checkpointInvalid=true;}}
+ finally{if(workSession===s&&s.pending===request){s.busy=false;s.pending=null;s.wait=null;renderAssistant();}}
+}
+function resumeWork(){const s=workSession;if(s?.busy&&s.pending){if(!s.wait)startWorkWait(s);runWork(s,true);}}
+function applyWorkResult(s,result,request){
+ if(s.appliedRequestId===request.requestId)return;s.appliedRequestId=request.requestId;
+ const checkedManual=request.checkedManual||{...s.manual};
+ const old=s.plan;s.plan={...useWorkDrafts(result),previousGrounds:old?.grounds?.length||old?.proposedGrounds?.length?[...(old.grounds||[]),...(old.proposedGrounds||[])]:old?.previousGrounds||[],agency:result.agency||old?.agency||'',checkedAt:result.checkedAt||Date.now(),checkedManual};s.needsRefresh=false;if(old&&!s.plan.items.length&&!result.retainedItems?.length&&!result.removedItems?.length){const retained=[...(old.items||[]),...(old.retainedItems||[])];if(retained.length){s.plan.retainedItems=[...new Map(retained.map(i=>[i.name,i])).values()];s.plan.retainedPeriod=old.period||old.retainedPeriod||'';s.plan.incomplete=true;}}
+ const content=[result.reply,...result.questions,...(result.failures?.some(f=>f.reason!=='not_verified')?['일부 공식 원문을 조회하지 못했습니다. 조회되지 않은 근거는 자동 적용하지 않았습니다.']:[])].filter(Boolean).join('\n');s.log.push({role:'assistant',content:String(result.reply||''),...workPlanMessage(s.plan),questions:[...(result.questions||[]),...(result.failures?.some(f=>f.reason!=='not_verified')?['일부 공식 원문을 조회하지 못했습니다. 이전 결과는 보관하고 원문 재확인이 필요한 것으로 표시합니다.']:[])]});s.messages.push({role:'assistant',content:content.slice(0,1500)});
 }
 function startWork(business){
  warmPdfPreview();
- if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 AI 대화로 새로 작성하시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 저장본도 삭제됩니다.'))return;
+ if((hasDraftChanges()||workSession)&&!confirm('현재 작성 중인 내용을 AI 대화로 새로 작성하시겠습니까? 기존 챗봇 대화와 이 탭에 24시간 보관되는 작성본·최종본도 삭제됩니다.'))return;
+ clearSavedDraft();state=newDraft();finalDocument=null;reached=0;
  document.querySelector('#quick-create').close();
  workSession={key:'collect',outside:false,phase:'interview',business:'',messages:[],log:[],manual:{},groups:{},plan:null,busy:false,error:''};step=-1;render();window.scrollTo(0,0);askWork(business,true);
 }
@@ -171,7 +274,7 @@ async function continueWork(){
 }
 async function finishWork(){
  const s=workSession;if(!s||s.phase!=='more'||s.busy)return;
- for(const [key,group] of Object.entries(s.groups))if(workStale(group)){s.busy=true;renderAssistant();let next;try{next=useWorkDrafts(await fetchWorkPlan(group.context||{...s,key,business:group.purpose},group));if(next.incomplete)throw new Error('이전 내용을 보관하고 있습니다. 원문 재확인 후 문서로 이동해 주세요.');s.groups[key]={...group,...useWorkDrafts(next),agency:next.agency||group.agency,context:group.context,checkedAt:Date.now()};}catch(error){const context=group.context||{};Object.assign(s,{key,business:context.business||group.purpose,messages:context.messages||[],manual:context.manual||{},outside:group.outside,phase:'interview',plan:next||group,needsRefresh:true});s.error=apiErrorMessage(error);s.busy=false;renderAssistant();return;}s.busy=false;}
+ for(const [key,group] of Object.entries(s.groups))if(workStale(group)){s.busy=true;startWorkWait(s);renderAssistant();let next;try{next=useWorkDrafts(await fetchWorkPlan(s,workPayload(group.context||{...s,key,business:group.purpose},group)));if(next.incomplete)throw new Error('이전 내용을 보관하고 있습니다. 원문 재확인 후 문서로 이동해 주세요.');s.groups[key]={...group,...useWorkDrafts(next),agency:next.agency||group.agency,context:group.context,checkedAt:Date.now()};}catch(error){const context=group.context||{};Object.assign(s,{key,business:context.business||group.purpose,messages:context.messages||[],manual:context.manual||{},outside:group.outside,phase:'interview',plan:next||group,needsRefresh:true});s.error=apiErrorMessage(error);s.failed=true;s.busy=false;s.wait=null;renderAssistant();return;}s.busy=false;s.wait=null;}
 
  state=newDraft();state.autoDraft=true;state.titlePurpose=s.groups.collect?.shortPurpose||'';state.autoDraftWarnings=[];
  lawSearch={busy:false,candidates:[],error:'',note:'',mode:'live',rejected:[],version:lawSearch.version+1};freshLawPicker();editorOpen=false;
@@ -246,13 +349,13 @@ document.addEventListener('click',e=>{
  }
 });
 
-window.addEventListener('pagehide',()=>saveWorkSession(false));
+window.addEventListener('pagehide',()=>{saveWorkSession(false);saveDraft();});
 
 function workKeepReply(text){return /^(?:(?:네|예)[,. ]*)?(?:(?:모두 |둘 다 )?그대로(?: 사용| 유지| 진행)?(?:하겠습니다|합니다|할게요|해주세요|해 주세요)?|현재 (?:항목|내용|기간)(?:을|은)? (?:그대로 )?(?:유지|사용)(?:합니다|하겠습니다|할게요)?|(?:변경|수정)(?:\s*(?:사항|할 내용))?(?:은|이)?\s*없(?:습니다|어요)|추가(?:할 항목)? 없(?:습니다|어요))[.! ]*$/.test(text.trim());}
 async function submitWorkReply(text=''){
  const s=workSession;if(!s||s.busy)return;
  if(isWorkBranchCancellation(text,s)){skipWorkBranch(text);return;}
- const choices=Object.values(s.choices||{});const missing=choices.find(c=>c.kind!=='generic'&&!c.keep&&!(c.detail||'').trim());if(missing&&!text.trim()){s.error=({period:'변경할 보유 및 이용기간',items:'추가·삭제할 개인정보 항목',optionalPeriod:'선택 항목 보유 및 이용기간',optionalPurpose:'선택 항목 이용 목적'}[missing.kind]||'추가 내용')+'을 해당 질문 아래 칸에 입력해 주세요.';renderAssistant();document.querySelector(`[data-work-detail="${missing.kind}"]`)?.focus();return;}
+ const choices=Object.values(s.choices||{});const missing=choices.find(c=>c.kind!=='generic'&&!c.keep&&!(c.detail||'').trim());if(missing&&!text.trim()){s.failed=false;s.error=({period:'변경할 보유 및 이용기간',items:'추가·삭제할 개인정보 항목',optionalPeriod:'선택 항목 보유 및 이용기간',optionalPurpose:'선택 항목 이용 목적'}[missing.kind]||'추가 내용')+'을 해당 질문 아래 칸에 입력해 주세요.';renderAssistant();document.querySelector(`[data-work-detail="${missing.kind}"]`)?.focus();return;}
  const withDetail=c=>{const detail=(c.detail||'').trim();if(!detail)return c.text;if(c.kind==='period')return `보유 및 이용기간: ${detail}. 이 기간으로 변경합니다.`;if(c.kind==='items')return `개인정보 항목 변경: ${detail}`;if(c.kind==='optionalPeriod')return `선택 항목 보유 및 이용기간: ${detail}. 이 기간으로 변경합니다.`;if(c.kind==='optionalPurpose')return `선택 항목 이용 목적: ${detail}. 이 목적으로 변경합니다.`;return c.text+'\n추가 내용: '+detail;};
  const free=Object.entries(s.freeAnswers||{}).filter(([,v])=>v.trim()).map(([q,v])=>`질문: ${q}\n답변: ${v.trim()}`);
  const choiceText=[...choices.map(withDetail),...free].join('\n');const combined=[choiceText,text].filter(Boolean).join('\n');if(!combined)return;
@@ -261,7 +364,7 @@ async function submitWorkReply(text=''){
   ...Object.entries(s.freeAnswers||{}).filter(([,v])=>v.trim()).map(([q,v])=>workQuestionText(q)+' '+v.trim()),text].filter(Boolean).join('\n');
  if(!localOnly)return askWork(combined,false,display);
  const kinds=new Set(choices.map(c=>c.kind));if(text&&workKeepReply(text)){for(const q of s.log.at(-1)?.questions||[]){const kind=workBinaryKind(q,workQuestionTitle(q));if(['items','period'].includes(kind))kinds.add(kind);}}
- s.log.push({role:'user',content:display});s.messages.push({role:'user',content:combined});const last=[...s.log].reverse().find(m=>m.role==='assistant');const questions=(last?.questions||[]).filter(q=>!kinds.has(workBinaryKind(q,workQuestionTitle(q))));s.plan.questions=questions;s.log.push({role:'assistant',content:'선택한 내용을 그대로 유지했습니다.'+(!questions.length?'\n추가로 확인할 질문은 없습니다. 왼쪽 아래 ‘이 내용으로 동의서 만들기’를 누르면 문서 작성으로 이동합니다.':''),questions,...workPlanMessage(s.plan)});s.messages.push({role:'assistant',content:'항목·기간의 유지 답변을 반영했습니다.'});s.choices={};s.freeAnswers={};s.inputText='';s.error='';renderAssistant();
+ s.log.push({role:'user',content:display});s.messages.push({role:'user',content:combined});const last=[...s.log].reverse().find(m=>m.role==='assistant');const questions=(last?.questions||[]).filter(q=>!kinds.has(workBinaryKind(q,workQuestionTitle(q))));s.plan.questions=questions;s.log.push({role:'assistant',content:'선택한 내용을 그대로 유지했습니다.'+(!questions.length?'\n추가로 확인할 질문은 없습니다. 오른쪽 아래 ‘이 내용으로 동의서 만들기’를 누르면 문서 작성으로 이동합니다.':''),questions,...workPlanMessage(s.plan)});s.messages.push({role:'assistant',content:'항목·기간의 유지 답변을 반영했습니다.'});s.choices={};s.freeAnswers={};s.inputText='';s.error='';renderAssistant();
 }
 document.addEventListener('click',e=>{const button=e.target.closest('[data-work-choice]');if(!button||!workSession||workSession.busy)return;const s=workSession,choice=button.dataset.workChoice,kind=button.dataset.workChoiceKind,p=s.plan,q=button.dataset.workQuestion;const optionalField=kind==='optionalPeriod'?['보유 및 이용기간','기간',p?.optionalPeriod]:kind==='optionalPurpose'?['이용 목적','목적',p?.optionalPurpose]:null;const keep=kind!=='generic'&&choice==='O';
  const text=optionalField?(keep?(optionalField[2]?`선택 항목 ${optionalField[0]}: ${optionalField[2]}. 이 ${optionalField[1]}으로 적용합니다.`:`선택 항목 ${optionalField[0]}: 필수 항목과 같은 ${optionalField[1]}을 적용합니다.`):`선택 항목 ${optionalField[0]}을 변경합니다.`):kind==='period'?(keep?`보유 및 이용기간: ${p.period}. 현재 기간을 그대로 사용합니다.`:'보유 및 이용기간을 변경합니다.'):kind==='items'?(keep?`개인정보 항목: ${workPlanItems(p).map(i=>i.name).join(', ')}. 현재 항목을 그대로 사용합니다.`:'개인정보 항목을 변경합니다.'):(()=>{const options=workChoiceOptions(q);return `질문: ${q}\n답변: ${options?(choice==='O'?options[0]:options[1]):choice==='O'?'O (예, 맞습니다)':'X (아니요, 아닙니다)'}`;})();
