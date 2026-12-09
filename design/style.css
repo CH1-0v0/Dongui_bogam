@@ -911,6 +911,7 @@ ol.guide-sub{list-style:decimal}
 .guide-figure a:hover,.guide-figure a:focus-visible{border-color:var(--site-focus)}
 .guide-figure img{display:block;width:100%;height:auto}
 .guide-figure figcaption{font-size:.85em;color:var(--muted)}
+.guide-top a{text-decoration:none;font-weight:800}
 .guide-top{margin:12px 0 0!important;font-size:.9em;text-align:right}
 .guide-links{margin:0;padding-inline-start:1.3em}
 .guide-links li{margin:6px 0}
@@ -933,6 +934,6 @@ ol.guide-sub{list-style:decimal}
 .guide-side a:hover,.guide-side a:focus-visible{background:var(--wash);color:var(--ink)}
 .guide-side a[aria-current]{background:var(--wash);color:var(--ink);font-weight:800;box-shadow:inset 3px 0 var(--site-focus)}
 .guide-side .guide-no{min-width:20px;font-size:13px}
-.guide-side-top{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
-.guide-side-top a{display:inline;padding:0;color:var(--site-focus)}
+.guide-side-top{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
+.guide-side-top a{color:var(--site-focus)}
 @media(max-width:1100px){.guide-layout{grid-template-columns:minmax(0,1fr)}.guide-side{display:none}}

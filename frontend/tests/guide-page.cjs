@@ -20,6 +20,12 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3090';
  assert.ok(Math.abs(await p.evaluate(()=>document.getElementById('guide-quick').getBoundingClientRect().top))<40,'side link jumps');
  await p.waitForFunction(()=>document.querySelector('.guide-side [aria-current]')?.dataset.guideSide==='guide-quick');
  assert.ok(await p.locator('.guide-side').evaluate(n=>n.getBoundingClientRect().top)>=0,'stays in view while scrolling');
+ // 맨 위로 works from anywhere in its row, like the other entries; ▲ 목차로 is bold with no underline.
+ const top=await p.locator('.guide-side-top a').evaluate(a=>{const r=a.getBoundingClientRect(),row=a.closest('nav').querySelector('[data-guide-side]').getBoundingClientRect();return {width:Math.round(r.width),row:Math.round(row.width)};});
+ assert.equal(top.width,top.row,'맨 위로 spans the row');
+ await p.locator('.guide-side-top a').click({position:{x:top.width-12,y:10}});
+ assert.ok(Math.abs(await p.evaluate(()=>document.getElementById('guide-overview').getBoundingClientRect().top))<40,'clicking beside the words still goes to the top');
+ assert.deepEqual(await p.locator('.guide-top a').first().evaluate(a=>[a.textContent,getComputedStyle(a).textDecorationLine,getComputedStyle(a).fontWeight]),['▲ 목차로','none','800']);
  assert.equal(await p.locator('.guide-toc li').evaluateAll(l=>l.every(li=>li.children.length===1&&li.firstElementChild.matches('a')&&li.firstElementChild.getBoundingClientRect().height===li.getBoundingClientRect().height)),true,'each whole box is the link');
  await p.locator('#guide-ai a[href="#guide-final"]').waitFor({state:'attached'});
  const figures=await p.evaluate(async()=>{const list=[...document.querySelectorAll('.guide-figure img')];list.forEach(i=>i.loading='eager');await Promise.all(list.map(i=>i.decode().catch(()=>{})));return {count:list.length,broken:list.filter(i=>!i.naturalWidth).length};});
