@@ -21,7 +21,7 @@ function guidePage(){
   <li><a href="#guide-quick"><span class="guide-toc-head"><span class="guide-no">02</span>빠른 생성</span><span class="guide-toc-desc">교육·행사, 강사료·자문료, 진료 상담 등 자주 쓰는 양식에서 시작합니다.</span></a></li>
   <li><a href="#guide-write"><span class="guide-toc-head"><span class="guide-no">03</span>동의서 작성</span><span class="guide-toc-desc">처리 목적과 항목을 입력한 뒤, 항목 분류와 법적 근거를 단계별로 입력하면 동의서를 양식에 맞게 생성해 줍니다.</span></a></li>
   <li><a href="#guide-final"><span class="guide-toc-head"><span class="guide-no">04</span>문서 편집·최종 저장</span><span class="guide-toc-desc">01~03 과정으로 만든 동의서를 최종 수정하고, 저장하거나 인쇄합니다.</span></a></li>
-  <li><a href="#guide-refs"><span class="guide-toc-head"><span class="guide-no">–</span>참고 자료</span></a></li>
+  <li><a href="#guide-refs"><span class="guide-toc-head">참고 자료</span></a></li>
  </ol>
 </nav>
 <section id="guide-ai" class="guide-section" aria-labelledby="guide-ai-title">
@@ -85,7 +85,7 @@ function guidePage(){
  </ul>
  ${guideTop}
 </section>
-</article><aside class="guide-side"><nav aria-labelledby="guide-side-title"><p id="guide-side-title" class="guide-side-title">바로가기</p><ol>${guideSections.map(([id,no,label])=>`<li><a href="#${id}" data-guide-side="${id}"><span class="guide-no">${no}</span>${label}</a></li>`).join('')}</ol><p class="guide-side-top"><a href="#guide-overview">↑ 맨 위로</a></p></nav></aside></div><dialog class="guide-viewer" aria-label="그림 크게 보기"><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="guide-viewer-close" aria-label="닫기">×</button></dialog>`;
+</article><aside class="guide-side"><nav aria-labelledby="guide-side-title"><p id="guide-side-title" class="guide-side-title">바로가기</p><ol>${guideSections.map(([id,no,label])=>`<li><a href="#${id}" data-guide-side="${id}">${no?`<span class="guide-no">${no}</span>`:''}${label}</a></li>`).join('')}</ol><p class="guide-side-top"><a href="#guide-overview">↑ 맨 위로</a></p></nav></aside></div><dialog class="guide-viewer" aria-label="그림 크게 보기"><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="guide-viewer-close" aria-label="닫기">×</button></dialog>`;
 }
 
 // Text size for the guide, kept in this browser.
@@ -107,7 +107,7 @@ document.addEventListener('click',e=>{
 });
 
 // Side navigation: shows where the reader is and jumps to any section.
-const guideSections=[['guide-overview','·','사이트 개요'],['guide-toc','·','목차'],['guide-ai','01','AI로 동의서 작성'],['guide-quick','02','빠른 생성'],['guide-write','03','동의서 작성'],['guide-final','04','문서 편집·최종 저장'],['guide-refs','·','참고 자료']];
+const guideSections=[['guide-overview','','사이트 개요'],['guide-toc','','목차'],['guide-ai','01','AI로 동의서 작성'],['guide-quick','02','빠른 생성'],['guide-write','03','동의서 작성'],['guide-final','04','문서 편집·최종 저장'],['guide-refs','','참고 자료']];
 let guideObserver=null;
 function observeGuide(){
  guideObserver?.disconnect();
