@@ -22,7 +22,7 @@ export function finishWorkQuestions(questions,{messages=[],residentConfirmed=fal
   if(limitReached)return k==='items'&&itemsMissing||k==='period'&&periodMissing||/제공받는 기관/.test(q);
   return true;});
 }
-export const questionsDoneNote='\n추가로 확인할 질문은 없습니다. 왼쪽 아래 ‘이 내용으로 동의서 만들기’를 누르면 문서 작성으로 이동합니다.';
+export const questionsDoneNote='\n추가로 확인할 질문은 없습니다. 오른쪽 아래 ‘이 내용으로 동의서 만들기’를 누르면 문서 작성으로 이동합니다.';
 
 // Optional items may have their own purpose and period. The user's answer lines look like
 // "선택 항목 보유 및 이용기간: 3년. 이 기간으로 변경합니다." or "…: 필수 항목과 같은 기간을 적용합니다."

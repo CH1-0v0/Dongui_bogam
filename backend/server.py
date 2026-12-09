@@ -25,6 +25,42 @@ import xml.etree.ElementTree as ET
 # A request-scoped client follows AI work into existing executor tasks only.
 import contextvars
 MCP_CONTEXT = contextvars.ContextVar('law_mcp', default=None)
+# Streamed work plans report their stage through this callback (see backend/work_assistant.py:progress).
+WORK_PROGRESS = contextvars.ContextVar('work_progress', default=None)
+WORK_JOB_TTL = 180  # a finished request's record is kept 3 minutes
+WORK_DEADLINE = 600
+WORK_HEARTBEAT = 10
+REQUEST_ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+
+class WorkJob:
+    """One streamed work-plan request: its stage, result and the listeners waiting on it, kept 3 minutes after it ends."""
+    def __init__(self, key):
+        self.key, self.status, self.progress = key, 'running', {'stage': 'received'}
+        self.result = self.error = None
+        self.cond = threading.Condition()
+        self.version = 0
+        self.started = time.monotonic()
+        self.expires = self.started + WORK_DEADLINE + WORK_JOB_TTL
+
+    def emit(self, event):
+        with self.cond:
+            if self.status != 'running':
+                return
+            same = event.get('stage') == self.progress.get('stage')
+            self.progress = dict(self.progress, **event) if same else dict({'law': self.progress.get('law')}, **event)
+            self.version += 1
+            self.cond.notify_all()
+
+    def finish(self, result=None, error=None):
+        with self.cond:
+            if self.status != 'running':
+                return
+            if error is None:
+                self.progress = dict(self.progress, stage='draft', state='end')
+            self.status, self.result, self.error = ('error', None, error) if error else ('done', result, None)
+            self.expires = time.monotonic() + WORK_JOB_TTL
+            self.version += 1
+            self.cond.notify_all()
 class LawExecutor(concurrent.futures.ThreadPoolExecutor):
     def submit(self, fn, /, *args, **kwargs):
         return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
@@ -1079,7 +1115,7 @@ def demo_results(context):
              'verified': False, 'pipaVerified': False, 'reason': '시연 후보입니다. 실제 원문을 확인하지 않아 적용할 수 없습니다.',
              'sourceUrl': 'https://www.law.go.kr/법령/개인정보보호법/제15조'}]}
 
-API_POST_PATHS = frozenset(('/api/work/plan', '/api/privacy/classify', '/api/law/search', '/api/law/verify', '/api/law/catalog', '/api/law/count', '/api/law/articles', '/api/law/basis', '/api/law/review', '/api/law/apply'))
+API_POST_PATHS = frozenset(('/api/work/plan', '/api/work/status', '/api/privacy/classify', '/api/law/search', '/api/law/verify', '/api/law/catalog', '/api/law/count', '/api/law/articles', '/api/law/basis', '/api/law/review', '/api/law/apply'))
 
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = 'DonguiServer'
@@ -1163,6 +1199,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.respond(403, {'error': '같은 사이트에서만 요청할 수 있습니다.'})
         if not self.headers.get('Content-Type', '').startswith('application/json'):
             return self.respond(415, {'error': 'JSON 요청이 필요합니다.'})
+        if path == '/api/work/status' or path == '/api/work/plan' and 'text/event-stream' in self.headers.get('Accept', ''):
+            return self.work_stream(path)
         if not self.server.workers.acquire(blocking=False):
             return self.respond(429, {'error': '다른 검색을 처리 중입니다. 잠시 후 다시 시도하세요.'})
         try:
@@ -1225,6 +1263,102 @@ class Handler(http.server.BaseHTTPRequestHandler):
         finally:
             self.server.workers.release()
 
+    def read_json_body(self, limit):
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= limit:
+            raise ApiError('요청 크기가 너무 크거나 비어 있습니다.', 413)
+        data = json.loads(self.rfile.read(length))
+        if not isinstance(data, dict):
+            raise ApiError('JSON 객체가 필요합니다.', 400)
+        return data
+
+    def work_stream(self, path):
+        """Run or follow a work plan as Server-Sent Events, keyed by the browser's requestId."""
+        try:
+            data = self.read_json_body(98304 if path == '/api/work/plan' else MAX_BODY)
+            request_id = data.pop('requestId', None)
+            if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+                raise ApiError('요청 번호를 확인해 주세요.', 400)
+            key = hashlib.sha256(('work-request:' + self.server.csrf + ':' + request_id).encode()).hexdigest()
+            with self.server.jobs_lock:
+                now = time.monotonic()
+                for old in [k for k, j in self.server.work_jobs.items() if j.expires < now]:
+                    del self.server.work_jobs[old]
+                job = self.server.work_jobs.get(key)
+            if job is None and path == '/api/work/plan':
+                job = self.start_work_job(key, data)
+        except ApiError as e:
+            return self.respond(e.status, {'error': str(e)})
+        except TimeoutError:
+            return self.respond(408, {'error': '요청 본문을 받는 시간이 초과되었습니다.'})
+        except (ValueError, UnicodeDecodeError):
+            return self.respond(400, {'error': '요청 형식을 확인하세요.'})
+        print(f'API POST {path} 200 stream', flush=True)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Connection', 'close')
+        self.end_headers()
+        self.close_connection = True
+        def send(event, payload):
+            self.wfile.write(('event: ' + event + '\ndata: ' + json.dumps(payload, ensure_ascii=False) + '\n\n').encode())
+            self.wfile.flush()
+        try:
+            if job is None:
+                return send('missing', {})
+            seen = -1
+            while True:
+                with job.cond:
+                    if job.version == seen and job.status == 'running':
+                        job.cond.wait(WORK_HEARTBEAT)
+                    if job.status == 'running' and time.monotonic() - job.started > WORK_DEADLINE:
+                        # Condition uses a re-entrant lock, so finish() can take it again here.
+                        job.finish(error={'error': '응답을 완료하지 못했습니다. 처리 시간이 10분을 넘어 요청을 중단했습니다. 다시 시도해 주세요.', 'status': 504})
+                    version, status, progress, result, error = job.version, job.status, dict(job.progress), job.result, job.error
+                if version != seen:
+                    send('progress', progress)
+                    seen = version
+                elif status == 'running':
+                    send('heartbeat', {'at': int(time.time() * 1000)})
+                if status != 'running':
+                    return send('result', result) if status == 'done' else send('error', error)
+        except OSError:
+            # The browser went away; the job keeps running and can be followed again by requestId.
+            return
+
+    def start_work_job(self, key, data):
+        if data.get('demo') is True and not self.server.demo:
+            raise ApiError('이 서버에서는 시연 모드를 사용할 수 없습니다.', 403)
+        with self.server.rate_lock:
+            now = time.monotonic()
+            self.server.searches = [t for t in self.server.searches if now-t < 60]
+            if len(self.server.searches) >= 6:
+                raise ApiError('분당 AI 검토 한도에 도달했습니다. 잠시 후 다시 시도하세요.', 429)
+            self.server.searches.append(now)
+        if not self.server.workers.acquire(blocking=False):
+            raise ApiError('다른 검색을 처리 중입니다. 잠시 후 다시 시도하세요.', 429)
+        job = WorkJob(key)
+        with self.server.jobs_lock:
+            self.server.work_jobs[key] = job
+        def run():
+            from backend.law_mcp import LawMcp
+            import sys
+            MCP_CONTEXT.set(LawMcp() if os.getenv('LAW_MCP_ENABLED') == 'true' else None)
+            WORK_PROGRESS.set(job.emit)
+            try:
+                from backend.work_assistant import work_plan
+                job.finish(result=work_plan(data, sys.modules[__name__]))
+            except ApiError as e:
+                job.finish(error={'error': str(e), 'status': e.status})
+            except Exception:
+                job.finish(error={'error': '서버에서 요청을 처리하지 못했습니다. 설정과 API 응답 형식을 확인하세요.', 'status': 500})
+            finally:
+                self.server.workers.release()
+        threading.Thread(target=contextvars.copy_context().run, args=(run,), daemon=True).start()
+        return job
+
 def make_server(host='127.0.0.1', port=3000):
     srv = http.server.ThreadingHTTPServer((host, port), Handler)
     srv.csrf = secrets.token_urlsafe(32)
@@ -1233,6 +1367,8 @@ def make_server(host='127.0.0.1', port=3000):
     srv.workers = threading.BoundedSemaphore(2)
     srv.rate_lock = threading.Lock()
     srv.searches = []
+    srv.jobs_lock = threading.Lock()
+    srv.work_jobs = {}
     return srv
 
 if __name__ == '__main__':

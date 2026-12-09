@@ -188,6 +188,14 @@ def question_category(q):
 
 def ref_fingerprint(business, kind, refs, facts, flow):
     return hashlib.sha256(json.dumps([business, kind, refs, facts, flow], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+def progress(api, event):
+    # Streamed requests report their real stage; a plain JSON request has no listener.
+    listener = getattr(api, 'WORK_PROGRESS', None)
+    callback = listener.get() if listener is not None else None
+    if callback:
+        try:callback(event)
+        except Exception:pass
+
 def work_plan(data, api):
     business, kind = clean(data.get('business'), 1500), data.get('type', 'collect')
     messages = data.get('messages')
@@ -236,7 +244,10 @@ def work_plan(data, api):
         refs = []
     research_material = None
     search_mode = discovery_mode(user_text, context)
-    if search_mode != 'consent' and (not refs or data.get('refresh') is True or needs_new_work_research(business, messages)):
+    researching = search_mode != 'consent' and (not refs or data.get('refresh') is True or needs_new_work_research(business, messages))
+    progress(api, {'stage':'received','law':bool(researching or refs)})
+    if researching or refs:progress(api, {'stage':'law','state':'start'})
+    if researching:
         planned = api.ai_candidates(context, {'assistant':True,'fast':search_mode=='profile'})
         research = planned.get('research') or {}
         research_material = {'report':clean(research.get('report'),6000),'sources':[{'url':s.get('url'),'title':clean(s.get('title'),200),'excerpt':clean(s.get('excerpt'),500)} for s in research.get('sources',[])[:8]]}
@@ -257,8 +268,9 @@ def work_plan(data, api):
     def priority(entry):
         ref=entry[1]
         return (0 if ref['law'] in identifier_laws else 1) if ref['basisCode']=='residentLaw' else 3 if ref['basisCode'] in ['sensitiveLaw','uniqueLaw'] else 2
-    verification_order=sorted(enumerate(refs),key=priority) if focus_resident else enumerate(refs)
-    for index, ref in verification_order:
+    verification_order=sorted(enumerate(refs),key=priority) if focus_resident else list(enumerate(refs))
+    for done, (index, ref) in enumerate(verification_order):
+        progress(api, {'stage':'law','done':done,'total':len(verification_order)})
         try:
             try:
                 proof = api.verify_with_basis(ref)
@@ -281,12 +293,14 @@ def work_plan(data, api):
                 actual=api.verify_with_basis(ref)
                 sources.append({'id':'S'+str(index),'proof':actual,'text':actual.get('articleExcerpt') or actual['excerpt']})
             except api.ApiError as error:failures.append({'law':ref['law'],'reason':'unavailable' if error.status>=500 else 'not_verified'})
+    if verification_order or researching:progress(api, {'stage':'law','state':'end','done':len(verification_order),'total':len(verification_order)})
     if not sources and not previous['items'] and not previous['period']:refs=[]
     def checkpoint(facts):
         import time
         return {'evidenceRefs':refs,'evidenceFacts':facts,'evidenceToken':api.create_review_token((api.os.environ.get('OPENROUTER_API_KEY','')+':work-state-v2').encode(),ref_fingerprint(business,kind,refs,facts,flow),ttl=86400),'evidenceExpiresAt':int(time.time()*1000)+86400000}
     if not sources and failures and (previous['items'] or previous['period']):
         return dict({'agency':manual['agency'],'purpose':business,'shortPurpose':'','recipient':manual['recipient'],'items':[],'period':'','periodOrigin':'','grounds':[],'verifiedSources':[],'retainedItems':[dict(i,classification=classification(i['name']),origin='user' if i['sourceId']=='user' else 'law') for i in previous['items']],'retainedPeriod':previous['period']['value'] if previous['period'] else '', 'incomplete':True,'reply':'공식 원문을 재확인하지 못했습니다. 이전에 확인한 항목과 기간은 지우지 않고 보관했습니다.','questions':['잠시 후 근거를 다시 확인해 주세요. 항목을 다시 입력하실 필요는 없습니다.'],'failures':failures,'residentCheck':{'status':'unavailable','checks':['공식 원문 재확인 필요']},'checkedAt':0,'legalChecked':False},**checkpoint(previous))
+    progress(api, {'stage':'draft','state':'start'})
     answer = api.discovery_json(POLICY['prompt'], {'business':business,'type':kind,'flow':flow,'messages':messages,'manual':manual,'businessFacts':business_facts,'research':research_material,'previousFacts':previous,'sources':[{'id':s['id'],'cite':s['proof'].get('cite'),'text':s['text'][:11000]} for s in sources]}, field='plan', max_tokens=4500)
     if not isinstance(answer.get('items'), list) or len(answer['items']) > 30 or not isinstance(answer.get('period'),dict):
         raise api.ApiError('업무 정리 응답을 읽지 못했습니다. 다시 시도하세요.',502)

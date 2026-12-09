@@ -526,11 +526,9 @@ body{word-break:keep-all;overflow-wrap:break-word}.doc-table td,.doc-table th{wo
 .work-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}.work-chat{display:grid;gap:18px;min-width:0}.work-stage{display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}.work-messages{display:flex;flex-direction:column;gap:16px;max-height:55vh;overflow:auto;padding:4px}.work-message{padding:16px 18px;border-radius:12px;background:var(--soft);max-width:94%;overflow-wrap:anywhere}.work-message.user{align-self:flex-end;background:var(--wash);border:1px solid var(--line)}.work-message strong{font-size:13px;color:var(--blue-dark)}.work-message p{margin:6px 0 0;white-space:pre-wrap;line-height:1.8}.work-chat form{display:grid;gap:14px}.work-chat textarea{min-height:100px}.work-chat .actions{flex-wrap:wrap}.work-summary{position:sticky;top:18px}.work-summary section{margin-top:14px}.work-summary h3{font-size:16px;margin:0 0 8px}.work-summary ul{padding-left:20px}.work-summary p{overflow-wrap:anywhere}.work-summary .law-excerpt{font-size:13px}.auto-draft-fields summary{cursor:pointer;font-weight:700;min-height:36px}.auto-draft-fields fieldset{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:12px;margin-top:12px}.auto-draft-fields legend{font-weight:700}.work-next h2{font-size:19px}
 @media(max-width:820px){.work-layout{grid-template-columns:1fr}.work-summary{position:static}.work-messages{max-height:60vh}}
 @media(max-width:570px){.work-message{max-width:100%;padding:12px 14px}.work-chat{padding:16px}}
-.work-chat form .actions>[type=submit]{margin-inline-start:auto}
-.work-dots{display:inline-flex;gap:5px;vertical-align:middle;margin-right:6px}.work-dots i{width:7px;height:7px;background:var(--blue);border-radius:50%;animation:work-dot 1.2s ease-in-out infinite}.work-dots i:nth-child(2){animation-delay:.15s}.work-dots i:nth-child(3){animation-delay:.3s}@keyframes work-dot{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-4px)}}
-.work-wait{border:1px solid var(--line)}.work-wait #work-wait-note{font-size:13px;color:var(--muted)}.work-chat textarea:disabled{background:var(--soft);border-style:dashed;cursor:wait}.work-chat button:disabled{cursor:wait}.work-questions{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:16px}.work-questions li{border-top:1px solid var(--line);padding-top:12px}.work-questions li>strong{font-size:15px;color:var(--blue-dark)}.work-questions li p{margin:5px 0 0}.work-resident{padding-top:14px;margin-top:16px;border-top:1px solid var(--line)}
+.work-chat form .actions>.work-create-consent{margin-inline-start:auto}
+.work-wait{border:1px solid var(--line)}.work-chat textarea:disabled{background:var(--soft);border-style:dashed;cursor:wait}.work-chat button:disabled{cursor:wait}.work-questions{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:16px}.work-questions li{border-top:1px solid var(--line);padding-top:12px}.work-questions li>strong{font-size:15px;color:var(--blue-dark)}.work-questions li p{margin:5px 0 0}.work-resident{padding-top:14px;margin-top:16px;border-top:1px solid var(--line)}
 #quick-preview{display:grid;gap:14px}#quick-preview[hidden]{display:none}#quick-preview textarea{min-height:70px}.quick-create-form{max-height:80vh;overflow:auto;padding:6px}
-@media(prefers-reduced-motion:reduce){.work-dots i{animation:none;opacity:.8}}
 
 .work-item-details summary{cursor:pointer;font-weight:700;padding:10px 0}.output-setting{border:1px solid var(--line);border-radius:16px;padding:24px}.output-setting h2{margin:0 0 12px}.output-settings>.auto-draft-fields{padding:20px;border:1px solid var(--line);border-radius:16px;background:white}
 
@@ -832,3 +830,48 @@ dialog::backdrop {background:color-mix(in srgb,var(--site-dark),transparent 36%)
 .doc-table-split thead th:nth-last-child(3){width:32.9%}
 .doc-table-split thead th:nth-last-child(2){width:32.37%}
 .doc-table-split thead th:last-child{width:26.31%}
+
+/* Chat composer: one rounded box with the round send button inside its bottom-right corner. */
+.work-chat .work-composer{display:grid;border:1px solid var(--line);border-radius:22px;background:var(--white);box-shadow:0 2px 10px #15274312;padding:12px 12px 10px 18px;transition:border-color .15s,box-shadow .15s}
+.work-chat .work-composer:focus-within{border-color:var(--site-primary,var(--ink));box-shadow:0 2px 14px #1527431f}
+.work-chat .work-composer textarea{border:0;border-radius:0;padding:4px 0;min-height:64px;background:transparent;resize:none;box-shadow:none}
+.work-chat .work-composer textarea:focus{outline:none}
+.work-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.work-composer-hint{font-size:13px;font-weight:400}
+.work-chat .work-send{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%}
+.work-chat .work-send:disabled{opacity:.35;cursor:not-allowed}
+.work-chat .work-reply-actions:empty{display:none}
+.home-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px}
+.home-resume p{margin:0}
+
+/* Answer progress inside the AI bubble: one gauge with the stage names inside it, then one status line.
+   The dark fill is a second copy of the labels clipped to the progress, so text stays readable on both sides. */
+.work-gauge{position:relative;margin:10px 0 0;height:38px;border-radius:999px;background:var(--line);overflow:hidden;font-size:13px}
+.work-gauge-steps{position:absolute;inset:0;display:flex;margin:0;padding:0;list-style:none;color:var(--muted)}
+.work-gauge-steps li{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden}
+.work-gauge-steps li+li{box-shadow:inset 1px 0 #00000014}
+.work-gauge-name{overflow:hidden;text-overflow:ellipsis}
+.work-gauge-steps .is-current{font-weight:800;color:var(--ink)}
+.work-gauge-value{font-variant-numeric:tabular-nums;font-weight:800}
+.work-gauge-fill{background:var(--site-primary,var(--blue));color:#fff;clip-path:inset(0 calc(100% - var(--fill)) 0 0);transition:clip-path 1s linear}
+.work-gauge-fill .is-current{color:#fff}
+.work-gauge-fill li+li{box-shadow:inset 1px 0 #ffffff26}
+.work-gauge-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff2e,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:work-shine 1.8s linear infinite}
+@keyframes work-shine{0%{background-position:-60% 0}100%{background-position:160% 0}}
+.work-wait .work-wait-status{margin:8px 0 0}
+.work-wait.is-slow .work-wait-status{color:var(--warn)}
+.work-wait.is-reconnecting{border-color:#e5c37a;background:var(--warn-bg)}
+.work-wait.is-reconnecting .work-wait-status{color:var(--warn);font-weight:700}
+.work-wait.is-reconnecting .work-gauge-fill{background:var(--warn)}
+.work-wait.is-reconnecting .work-gauge-fill::after{animation:none}
+@media(prefers-reduced-motion:reduce){.work-gauge-fill{transition:none}.work-gauge-fill::after{animation:none}}
+.work-gauge-short{display:none}
+@media(max-width:480px){.work-gauge{font-size:12px}.work-gauge-steps li{padding:0 4px}.work-gauge-name{display:none}.work-gauge-short{display:inline}}
+.work-error-title{margin:0 0 2px}
+
+/* Final-page file saves: a green secondary tone from the site palette (--site-focus), distinct from the
+   white "문서 수정" and the black primary "즉시 인쇄". */
+:root{--site-accent:#4f6946;--site-accent-ink:#2c3d27;--site-accent-soft:#e4ecdc;--site-accent-soft-hover:#d3e0c8}
+.final-preview .actions.export [data-pdf],.final-preview .actions.export [data-hwpx]{background:var(--site-accent-soft);border-color:var(--site-accent);color:var(--site-accent-ink)}
+.final-preview .actions.export [data-pdf]:hover:not(:disabled),.final-preview .actions.export [data-hwpx]:hover:not(:disabled){background:var(--site-accent-soft-hover)}
+.final-preview .actions.export [data-pdf]:disabled,.final-preview .actions.export [data-hwpx]:disabled{opacity:.6}

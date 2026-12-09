@@ -29,7 +29,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3055';
    return route.fulfill({json:{residentCheck:{status:outcome==='not_found'?outcome:'confirmed'},grounds:outcome==='not_found'?[]:grounds}});
   });
   async function use(title,step,addAffiliation=true){
-   await page.goto(base);
+   /* Start like a new tab: the previous test's draft is kept in this tab for 24 hours. */await page.evaluate(()=>{try{state=newDraft();finalDocument=null;workSession=null;sessionStorage.clear();}catch{}}).catch(()=>{});await page.goto(base);
    const index=await page.evaluate(title=>quickTemplates.findIndex(template=>template.title===title),title);
    assert.ok(index>=0,title);
    await page.locator('[data-quick-create]').click();

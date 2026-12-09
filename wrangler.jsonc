@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dongui-bogam",
   "main": "backend/cloudflare/worker.mjs",
+  // Builds dist/ before every deploy, including Cloudflare Git builds that run `npx wrangler deploy`.
+  "build": {"command": "node backend/scripts/build-cloudflare.cjs"},
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,

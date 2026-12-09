@@ -48,6 +48,24 @@ const rules=require('../law-basis.js').rules,base=process.env.TEST_BASE_URL||'ht
  await page.waitForFunction(()=>/총 [2-9]\d*쪽/.test(document.querySelector('.a4-preview-status')?.textContent||''),{timeout:30000});await page.locator('[data-audit-kind=fields]>summary').click();await page.locator('[data-audit-kind=choices]>summary').click();await fs.mkdir('.test-output',{recursive:true});await page.screenshot({path:'.test-output/final-layout.png',fullPage:true});
  for(const format of ['pdf','hwpx']){const pending=page.waitForEvent('download');await page.locator(`[data-${format}]`).click();await (await pending).saveAs(`.test-output/final-layout.${format}`);}
  assert.equal(await page.locator('.a4-paper canvas').count(),Number(await page.locator('.a4-document-frame').getAttribute('data-pages')));assert.ok(await page.locator('.a4-paper canvas').first().evaluate(c=>{const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let ink=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<150&&pixels[i+1]<150&&pixels[i+2]<150)ink++;return ink>1000;}));await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.ok(await page.locator('.a4-document-frame').evaluate(n=>n.scrollHeight<=n.clientHeight+1));await page.screenshot({path:'.test-output/final-layout-mobile.png',fullPage:true});
- await page.locator('[data-new-consent]').click();const chatBox=page.locator('[data-work-home] textarea');await chatBox.waitFor();assert.equal(await chatBox.inputValue(),'');assert.ok(await chatBox.evaluate(n=>n===document.activeElement),'new consent focuses the chatbot description box');
+ // The finished document stays in this tab for 24 hours: a refresh or the home screen keeps it.
+ const finalTitle=await page.locator('#preview-docs .doc h1,.final-preview .doc h1').first().textContent();
+ await page.reload();await page.locator('.final-title h1').waitFor();assert.equal(await page.locator('.final-preview .doc h1').first().textContent(),finalTitle,'refresh keeps the final document');
+ await page.locator('#homeNav').click();await page.locator('[data-resume-draft]').waitFor();assert.match(await page.locator('.home-resume').innerText(),/최종본/);
+ await page.reload();await page.locator('.final-title h1').waitFor();await page.locator('#homeNav').click();await page.locator('#workNav').click();await page.locator('.final-title h1').waitFor();
+ await page.locator('#homeNav').click();await page.locator('[data-resume-draft]').click();await page.locator('.final-title h1').waitFor();
+ assert.ok(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('dongui-draft-v1')).expires-Date.now()>86000000),'kept for 24 hours');
+ // New consent offers the same choice as quick create; the saved document stays until a new one actually starts.
+ await page.locator('[data-new-consent]').click();await page.locator('.quick-methods').waitFor();
+ for(const method of ['template','ai'])assert.equal(await page.locator(`.quick-methods [data-quick-method=${method}]`).isVisible(),true);
+ assert.equal(await page.locator('#quick-create h2').innerText(),'빠른 생성');
+ await page.keyboard.press('Escape');assert.ok(await page.evaluate(()=>Boolean(sessionStorage.getItem('dongui-draft-v1'))));
+ await page.locator('[data-new-consent]').click();await page.locator('.quick-methods [data-quick-method=template]').click();await page.locator('.quick-create-form select').selectOption({index:1});
+ let asked='';page.once('dialog',dialog=>{asked=dialog.message();dialog.accept();});
+ await page.locator('.quick-create-form [type=submit]').click();await page.locator('[aria-current=step] .stepnum').waitFor();
+ assert.match(asked,/24시간 보관되는 작성본·최종본도 삭제/);const newStep=await page.locator('[aria-current=step] .stepnum').innerText();
+ await page.locator('#homeNav').click();assert.match(await page.locator('.home-resume').innerText(),/작성 중인 문서/);await page.reload();await page.locator('[aria-current=step] .stepnum').waitFor();
+ assert.equal(await page.locator('[aria-current=step] .stepnum').innerText(),newStep,'refresh reopens the new draft');assert.equal(await page.locator('.final-title').count(),0,'the new draft replaced the final document');
+ assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('dongui-draft-v1')).finalDocument),null);
  assert.deepEqual(errors,[]);console.log('PASS bounded loading, manual clause highlight, movement locks, common tables, A4 default preview, split audit disclosures and exports');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

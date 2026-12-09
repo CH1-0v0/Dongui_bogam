@@ -32,7 +32,7 @@ python design/tests/check_exports.py
 python design/tests/check_guideline_exports.py
 ```
 
-브라우저 API 응답은 합성 데이터입니다. PDF 텍스트 검증에는 pdftotext, 글자별 스타일 검증에는 선택적으로 PyMuPDF가 필요합니다. 한글은 XML 구조를 확인하며 실제 한글 프로그램의 화면 렌더링은 확인하지 않았습니다. 실제 API 인증과 모델 판단은 별도 검증해야 합니다.
+브라우저 API 응답은 합성 데이터입니다. PDF 텍스트 검증에는 pdftotext, 글자별 스타일·도형 검증에는 선택적으로 pdfplumber(MIT)가 필요합니다. 라이선스 문제로 PyMuPDF(AGPL)를 대체했으며 공통 처리는 `design/tests/pdf_inspect.py`에 있습니다. 쪽 번호 위치 검사에서 글자 상자의 위쪽 경계는 PyMuPDF보다 약 4pt 낮게 측정되지만(글꼴 줄 높이 대신 글자 모양 기준) 하단 여백·가운데 정렬 판정은 같습니다. 한글은 XML 구조를 확인하며 실제 한글 프로그램의 화면 렌더링은 확인하지 않았습니다. 실제 API 인증과 모델 판단은 별도 검증해야 합니다.
 
 기존 `.env`를 새 폴더의 `server.py` 옆에 두고 서버를 재시작한 뒤 Ctrl+F5로 새로고침하세요. `/api/status`의 `apiVersion`은 **8**입니다.
 

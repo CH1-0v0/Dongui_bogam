@@ -22,6 +22,21 @@ npx wrangler login --device --browser=false
 
 CLI가 출력한 공식 URL과 일회용 코드를 본인 브라우저에서 승인합니다. 계정 비밀번호·API 토큰을 채팅이나 Git 파일에 쓰지 마세요. 이 작업 환경에는 Cloudflare 인증·배포를 위한 `dash.cloudflare.com`, `api.cloudflare.com`, 로그인 화면의 `challenges.cloudflare.com` 접속 허용이 필요합니다. 설정 초안 저장과 실제 환경 적용은 별개입니다.
 
+## GitHub 링크 연결 자동 배포 (Workers Builds)
+
+Cloudflare 대시보드 → Workers & Pages → dongui-bogam → Settings → Builds에서 GitHub 저장소를 연결하면 API 토큰이나 GitHub Actions 없이 푸시마다 Cloudflare가 직접 빌드·배포합니다. 권장 설정:
+
+| 항목 | 값 |
+| --- | --- |
+| Git 저장소 | `CH1-0v0/Dongui_bogam` |
+| 프로덕션 브랜치 | `main` |
+| 루트 디렉터리 | `/` (비워 둠) |
+| 빌드 명령 | 비워 둠 |
+| 배포 명령 | `npx wrangler deploy` (기본값) |
+| 비프로덕션 브랜치 빌드 | 끔 (`preview_urls`가 false) |
+
+`wrangler.jsonc`의 `build.command`가 배포 직전에 `dist/`를 만들기 때문에 별도 빌드 명령이 필요 없습니다. Worker 이름은 `wrangler.jsonc`의 `name`(`dongui-bogam`)과 대시보드 Worker 이름이 같아야 빌드가 성공합니다. Node 버전은 `package.json`의 `engines`(22.13 이상)를 따릅니다. Secrets(`OPENROUTER_API_KEY`, `LAW_API_OC`)는 Worker 설정에 한 번 등록하면 자동 배포 후에도 유지됩니다. 빌드 결과는 대시보드의 Deployments와 GitHub 커밋의 Cloudflare 검사 항목에서 확인합니다.
+
 ## 배포 및 Secrets
 
 ```sh
@@ -58,7 +73,7 @@ TEST_BASE_URL=http://127.0.0.1:8787 node frontend/tests/guideline-flow.cjs
 ## 운영 범위
 
 - Secrets는 요청 시 Worker에서만 읽고 공식 API로 전송합니다. OpenRouter에는 항목명·목적·공식 조문 등 검토에 필요한 데이터가 전송됩니다. 실제 개인의 식별값을 입력하지 마세요.
-- 공식 법령 응답만 Worker 메모리와 Cloudflare Cache API에서 재사용합니다. 검색 목록은 5분, MST로 버전이 지정된 본문은 1시간이며 한국 시간 날짜가 바뀌면 새 키를 사용합니다. 적용 직전에는 캐시를 우회합니다. 입력한 항목·AI 결과·완성 문서는 서버 저장소에 저장하지 않습니다.
+- 공식 법령 응답만 Worker 메모리와 Cloudflare Cache API에서 재사용합니다. 검색 목록은 5분, MST로 버전이 지정된 본문은 1시간이며 한국 시간 날짜가 바뀌면 새 키를 사용합니다. 적용 직전에는 캐시를 우회합니다. 입력한 항목·완성 문서는 서버 저장소에 저장하지 않습니다. 업무 대화의 진행 표시·재연결을 위해 요청별 진행 단계와 AI 결과만 Worker 메모리와 Cache API에 완료 후 3분간 둡니다([업무 대화 안내](work-assistant.md#답변-진행-표시와-재연결)).
 - CSRF는 HttpOnly·SameSite 쿠키와 요청 헤더를 대조하므로 isolate가 바뀌어도 유지됩니다. 다른 출처 요청은 차단하며 CORS를 열지 않습니다.
 - Cloudflare Rate Limiting binding으로 IP별 API 분당 60회, AI 분당 6회를 제한합니다. 이는 위치별 근사 제한이며 계정 전체의 지출 상한이 아닙니다. OpenRouter에도 예산·키 한도를 설정하세요.
 - 일반 로그 수집은 비활성화했습니다. 원문 요청 URL, OC, 키, 사용자 입력, upstream 오류 본문을 직접 기록하지 않습니다.
